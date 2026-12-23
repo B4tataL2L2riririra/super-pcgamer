@@ -1,0 +1,8 @@
+{
+  "name": "pc-sim-racing-builder",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

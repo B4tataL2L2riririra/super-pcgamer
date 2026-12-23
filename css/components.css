@@ -1,0 +1,33 @@
+button, .button, textarea { font: inherit; border-radius: 6px; }
+input, select, textarea { font: inherit; border-radius: 6px; min-height: 2.75rem; }
+button, .button { display: inline-flex; align-items: center; padding: 0 1rem; background: var(--accent); color: #0b1020; border: 1px solid var(--accent); text-decoration: none; cursor: pointer; }
+.secondary, #menu { background: transparent; color: var(--text); border-color: var(--line); }
+input, select { background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 0 .75rem; width: 100%; }
+input[type="file"] { padding-top: .45rem; }
+label { display: grid; gap: .25rem; color: var(--muted); max-width: 20rem; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1rem; }
+.products { list-style: none; padding: 0; }
+.products li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .9rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.price { font: 600 1.15rem var(--display); }
+.form { display: grid; gap: 1rem; max-width: 28rem; }
+.form label { max-width: none; }
+textarea { padding: .5rem .75rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.slot { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; gap: .75rem; margin-top: .75rem; }
+.slot label { max-width: none; }
+@media (max-width: 30rem) { .slot { grid-template-columns: 1fr; } }
+.checks { list-style: none; padding: 0; }
+.checks li { border-left: 3px solid var(--line); padding: .4rem .75rem; margin-bottom: .5rem; }
+.checks .compativel { border-color: #4cc38a; }
+.checks .incompativel { border-color: #ff6b6b; }
+.checks .nao_verificada { border-color: #e5b454; }
+input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-top: 1px solid var(--line); padding: .5rem; text-align: left; vertical-align: top; }
+.differs td { background: var(--surface); }
+.products li > strong { width: 100%; }
+.notices { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; max-width: 34rem; margin-left: auto; max-height: 60vh; overflow-y: auto; }
+.notices > div { background: var(--surface); border: 1px solid #e5b454; border-radius: 6px; padding: .75rem; margin-top: .5rem; overflow-wrap: anywhere; }
+.notices p { margin: 0 0 .5rem; }
+.keep { display: flex; align-items: center; gap: .5rem; max-width: none; }

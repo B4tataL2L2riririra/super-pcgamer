@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC &amp; Sim Racing Builder</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="#inicio">PC &amp; Sim Racing</a>
+    <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  </header>
+  <nav id="nav" aria-label="Módulos"></nav>
+  <main id="view" tabindex="-1"></main>
+
+  <template id="t-inicio">
+    <h1>Monte o PC, o cockpit ou os dois</h1>
+    <p>Escolha peças e equipamentos dentro do seu orçamento.</p>
+    <p class="muted">Crie um projeto e configure o PC, o simulador ou os dois.</p>
+    <a class="button" href="#novo">Criar projeto</a>
+    <p id="status" class="muted" role="status"></p>
+  </template>
+
+  <template id="t-novo">
+    <h1>Novo projeto</h1>
+    <div class="toolbar">
+      <label>Nome <input id="name" maxlength="100"></label>
+      <label>Tipo <select id="type"></select></label>
+      <button id="create" type="button">Criar projeto</button>
+    </div>
+    <p id="message" role="status"></p>
+  </template>
+
+  <template id="t-projetos">
+    <h1>Meus projetos</h1>
+    <div class="toolbar">
+      <label>Importar JSON <input id="files" type="file" accept=".json,application/json" multiple></label>
+      <button id="export-all" class="secondary" type="button">Exportar todos</button>
+    </div>
+    <p id="message" role="status"></p>
+    <ul id="list" class="products"></ul>
+  </template>
+
+  <template id="t-projeto">
+    <h1>Editar projeto</h1>
+    <div id="editor" class="form">
+      <label>Nome <input id="name" maxlength="100"></label>
+      <label>Tipo <select id="type"></select></label>
+      <label>Orçamento (R$) <input id="budget" type="number" min="0" step="0.01"></label>
+      <label>Estratégia <select id="strategy"></select></label>
+      <label>Observações <textarea id="notes" rows="4" maxlength="2000"></textarea></label>
+    </div>
+    <p>Total selecionado: <strong id="total"></strong></p>
+    <p id="message" class="muted" role="status"></p>
+    <ul id="performance"></ul>
+    <div id="keep"></div>
+    <p><button id="recommend" type="button">Recomendar ou redistribuir</button></p>
+    <div id="advice" role="status"></div>
+    <p><a id="go-pc" href="#pc">Configurar PC</a></p>
+    <p><a id="go-sim" href="#simulador">Configurar simulador</a></p>
+    <a href="#projetos">Voltar aos projetos</a>
+  </template>
+
+  <template id="t-pc">
+    <h1>Configurador de PC</h1>
+    <p id="project" class="muted"></p>
+    <label>Filtrar peças por nome ou marca <input id="filter" type="search"></label>
+    <div id="slots"></div>
+    <p id="total" role="status"></p>
+    <ul id="checks" class="checks"></ul>
+    <p id="message" class="muted" role="status"></p>
+  </template>
+
+  <template id="t-simulador">
+    <h1>Configurador de simulador</h1>
+    <p id="project" class="muted"></p>
+    <div class="toolbar">
+      <label>Modalidade <select id="modality"></select></label>
+      <label>Nível <select id="level"></select></label>
+      <label>Cockpit <select id="cockpit"></select></label>
+    </div>
+    <label>Filtrar equipamentos por nome ou marca <input id="filter" type="search"></label>
+    <div id="slots"></div>
+    <p id="total" role="status"></p>
+    <h2>Requisitos</h2>
+    <ul id="requirements"></ul>
+    <h2>Compatibilidade</h2>
+    <ul id="checks" class="checks"></ul>
+    <p id="message" class="muted" role="status"></p>
+  </template>
+
+  <template id="t-comparador">
+    <h1>Comparador</h1>
+    <div class="toolbar">
+      <label>Comparar <select id="mode"><option value="products">Produtos</option><option value="projects">Projetos</option></select></label>
+      <label>Item <select class="pick"></select></label><label>Item <select class="pick"></select></label><label>Item <select class="pick"></select></label>
+    </div>
+    <div class="scroll"><table id="table"></table></div>
+    <p id="message" role="status"></p>
+  </template>
+
+  <template id="t-compras">
+    <h1>Lista de compras</h1>
+    <label><span>Mostrar preço com frete</span><input id="with-freight" type="checkbox"></label>
+    <ul id="list" class="products"></ul>
+    <p id="total"></p>
+    <button id="export" type="button">Exportar lista</button>
+    <p id="message" role="status"></p>
+  </template>
+
+  <template id="t-upgrades">
+    <h1>Upgrades</h1>
+    <label>Adicionar ao roteiro <select id="add"></select></label>
+    <ul id="list" class="products"></ul>
+    <p id="total"></p>
+    <ul id="performance"></ul>
+    <p id="message" role="status"></p>
+  </template>
+
+  <template id="t-produto">
+    <h1>Produto</h1>
+    <div class="form">
+      <label>Nome <input id="name" maxlength="150"></label>
+      <label>Marca <input id="brand" ></label>
+      <label>Modelo <input id="model" ></label>
+      <label>Categoria <select id="category"></select></label>
+      <label>Tipo <select id="type"><option value="personalizado">Personalizado</option><option value="real">Real</option><option value="referencia">Referência</option></select></label>
+      <label>Descrição <textarea id="description" rows="3"></textarea></label>
+      <label>Especificações (JSON) <textarea id="specs" rows="6"></textarea></label>
+      <label>Loja <input id="store" ></label>
+      <label>Preço (R$) <input id="price" type="number" min="0" step="0.01"></label>
+      <label>Frete (R$) <input id="freight" type="number" min="0" step="0.01"></label>
+      <label>Link <input id="url" type="url"></label>
+      <button id="save" type="button">Salvar produto</button>
+    </div>
+    <p id="message" role="status"></p>
+    <a href="#catalogo">Voltar ao catálogo</a>
+  </template>
+
+  <template id="t-catalogo">
+    <h1>Catálogo</h1>
+    <p><button id="new" type="button">Novo produto</button></p>
+    <div class="toolbar">
+      <label>Buscar por nome <input id="q" type="search"></label>
+      <label>Categoria <select id="category"><option value="">Todas</option></select></label>
+      <label>Ordem <select id="sort">
+        <option value="">Nome</option>
+        <option value="price_asc">Menor preço</option>
+        <option value="price_desc">Maior preço</option>
+      </select></label>
+    </div>
+    <div class="toolbar">
+      <label>Importar JSON <input id="files" type="file" accept=".json,application/json" multiple></label>
+      <a class="button secondary" id="export-catalog" href="#catalogo">Exportar catálogo</a>
+    </div>
+    <p id="report" role="status"></p>
+    <ul id="list" class="products"></ul>
+  </template>
+
+  <template id="t-configuracoes">
+    <h1>Configurações</h1>
+    <label>Cor de destaque <select id="accent">
+      <option value="azul">Azul</option>
+      <option value="roxo">Roxo</option>
+    </select></label>
+  </template>
+
+  <script src="vendor/sql-asm.js"></script>
+  <script src="js/backend/loader.js"></script>
+  <script src="js/backend/utils/validate.js"></script>
+  <script src="js/backend/database/schema.js"></script>
+  <script src="js/backend/database/db.js"></script>
+  <script src="js/backend/data/categories.js"></script>
+  <script src="js/backend/data/products.js"></script>
+  <script src="js/backend/database/seed.js"></script>
+  <script src="js/backend/services/catalog.js"></script>
+  <script src="js/backend/services/compatibility.js"></script>
+  <script src="js/backend/services/performance.js"></script>
+  <script src="js/backend/services/recommend.js"></script>
+  <script src="js/backend/local-api.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="js/project-pages.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/pc-builder.js"></script>
+  <script src="js/sim-builder.js"></script>
+  <script src="js/advisor.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/product-form.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
