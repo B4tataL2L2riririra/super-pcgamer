@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { applyUpgrades, compareRows } = require('../js/tools');
+const { applyUpgrades, compareRows } = require('../docs/js/tools');
 
 test('ferramentas: upgrade troca a categoria e comparação marca diferenças', () => {
   const result = applyUpgrades([{ category: 'gpu', name: 'a' }, { category: 'cpu', name: 'c' }], [{ category: 'gpu', name: 'b' }]);

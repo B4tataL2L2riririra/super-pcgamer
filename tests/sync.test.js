@@ -3,7 +3,7 @@ const assert = require('node:assert');
 
 const data = new Map();
 global.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
-const p = require('../js/projects');
+const p = require('../docs/js/projects');
 beforeEach(() => data.clear());
 
 const item = (category, name) => ({ category, name, productId: null, priceCents: 100 });

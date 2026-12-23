@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { check } = require('./helper').require('services/compatibility');
+const { check } = require('../backend/services/compatibility');
 
 test('compatibilidade: três estados', () => {
   const status = (parts) => check(parts).map((r) => r.status);

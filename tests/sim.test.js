@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { simRequirements } = require('../js/sim-builder');
-const { check } = require('./helper').require('services/compatibility');
+const { simRequirements } = require('../docs/js/sim-builder');
+const { check } = require('../backend/services/compatibility');
 
 test('simulador: requisitos e regras', () => {
   const text = simRequirements({ modality: 'rally', cockpit: 'completo' }, [{ category: 'wheel' }]).join(' ');

@@ -1,7 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const app = require('./helper').app;
+process.env.DB_PATH = ':memory:';
+const app = require('../backend/server');
 
 test('catálogo: CRUD, ofertas, importação e exportação', async (t) => {
   const server = app.listen(0, '127.0.0.1');
@@ -14,8 +15,6 @@ test('catálogo: CRUD, ofertas, importação e exportação', async (t) => {
     });
     return { status: res.status, body: res.status === 204 ? null : await res.json() };
   };
-  // O site abre com os itens de referência; este teste começa com o catálogo vazio.
-  for (const p of (await call('GET', '/products')).body) await call('DELETE', `/products/${p.id}`);
   const item = { name: 'Item de teste', category: 'cpu', type: 'personalizado', specs: { socket: 'AM5', tdp_w: 65 } };
 
   const created = await call('POST', '/products', item);

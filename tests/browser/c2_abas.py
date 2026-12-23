@@ -1,15 +1,17 @@
 """C2: duas abas e respostas atrasadas. Requer Python com Playwright e Chromium.
-Uso, na pasta do projeto: python3 tests/browser/c2_abas.py   (cada cenário começa com dados vazios)"""
-import json, os, sys, tempfile, time
+Uso, na pasta do projeto: python3 tests/browser/c2_abas.py   (usa banco temporário)"""
+import json, os, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
-sys.path.insert(0, os.path.dirname(__file__))
-from local_site import url
-B = url()
+B = "http://localhost:3461"
+env = dict(os.environ, PORT="3461", DB_PATH=os.path.join(tempfile.mkdtemp(), "t.db"))
+
+server = subprocess.Popen([sys.executable, "-m", "http.server", env["PORT"], "-d", "docs"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1.5)
 failed = []
 
 def get(page): return json.loads(page.evaluate("localStorage.projects"))
-def go(page, route): page.goto(B + "#" + route); page.wait_for_timeout(600)
+def go(page, route): page.goto(B + "/#" + route); page.wait_for_timeout(600)
 def pick(page, text):
     s = page.locator("#slots select").filter(has=page.locator("option", has_text=text))
     s.select_option(s.locator("option", has_text=text).get_attribute("value")); page.wait_for_timeout(500)
@@ -41,7 +43,7 @@ def conflict(choice, expected):
 
 def s5(a, z):
     go(a, "inicio")
-    a.evaluate("""()=>{const f=window.api;window.api=async(u,o)=>{if(String(u).includes('compatibility'))await new Promise(r=>setTimeout(r,1500));return f(u,o)}}""")
+    a.evaluate("""()=>{const f=window.fetch;window.fetch=async(u,o)=>{if(String(u).includes('compatibility'))await new Promise(r=>setTimeout(r,1500));return f(u,o)}}""")
     a.evaluate("location.hash='pc'"); a.wait_for_timeout(500); a.evaluate("location.hash='projeto'"); a.wait_for_timeout(200)
     a.fill("#notes", "nota nova"); a.wait_for_timeout(2000)
     assert get(a)[0]["notes"] == "nota nova", repr(get(a)[0]["notes"])
@@ -55,11 +57,12 @@ with sync_playwright() as pw:
         ctx = browser.new_context(); a, z = ctx.new_page(), ctx.new_page(); errors = []
         for p in (a, z):
             p.set_default_timeout(4000); p.on("dialog", lambda d: d.accept()); p.on("pageerror", lambda e: errors.append(str(e)))
-        a.goto(B + "#inicio"); a.wait_for_timeout(200)
+        a.goto(B + "/#inicio"); a.wait_for_timeout(200)
         a.evaluate("""localStorage.projects=JSON.stringify([{id:'p',name:'A',type:'ambos'}]);localStorage.currentProject='p'""")
         try:
             fn(a, z); assert not errors, errors; print("OK    ", name)
         except Exception as e:
             failed.append(name); print("FALHOU", name, "->", str(e).splitlines()[0][:110])
         ctx.close()
+server.terminate()
 sys.exit(1 if failed else 0)

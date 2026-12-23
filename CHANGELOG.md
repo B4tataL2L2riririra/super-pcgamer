@@ -1,9 +1,10 @@
 # Changelog
 
-## Versão estática (GitHub Pages)
-- Express substituído por rotas locais; SQLite roda no navegador (sql.js) e é salvo no localStorage.
-- Funciona por index.html (file://) e em subpasta no GitHub Pages.
-- Serviços de catálogo, compatibilidade, desempenho e recomendação sem mudanças de lógica.
+## 0.2.0 — site estático (GitHub Pages)
+- frontend/ passou a ser docs/; index.html na raiz.
+- Backend e SQLite rodam no navegador (sql.js); catálogo salvo no localStorage.
+- Catálogo é recarregado quando outra aba grava; sem espaço, nada é gravado.
+- Regras, C2 e C3 não foram reescritas: o mesmo código é empacotado.
 
 ## 0.1.0 — preparação para publicação
 - README reescrito, .gitignore revisado, PROJECT_STATUS atualizado.
@@ -32,3 +33,6 @@
 ## Base 0.1.0
 - Catálogo, projetos, configuradores de PC e simulador, orçamento e recomendação,
   comparador, lista de compras e upgrades.
+
+## 0.2.0 — ajuste para Windows
+- .gitattributes mantém LF; o teste do site estático tolera CRLF.

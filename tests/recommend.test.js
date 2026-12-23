@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { recommend } = require('./helper').require('services/recommend');
+const { recommend } = require('../backend/services/recommend');
 
 const p = (id, category, priceCents, specs = {}) =>
   ({ id, name: 'p' + id, category, type: 'real', specs, offers: [{ priceCents }] });

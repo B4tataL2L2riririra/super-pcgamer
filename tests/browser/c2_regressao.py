@@ -1,14 +1,16 @@
 """Regressão das telas e casos extras de duas abas. Uso: python3 tests/browser/c2_regressao.py"""
-import json, os, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
-sys.path.insert(0, os.path.dirname(__file__))
-from local_site import url
-B = url()
+B = "http://localhost:3462"
+env = dict(os.environ, PORT="3462", DB_PATH=os.path.join(tempfile.mkdtemp(), "t.db"))
+
+server = subprocess.Popen([sys.executable, "-m", "http.server", env["PORT"], "-d", "docs"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1.5)
 failed = []
 
 def get(p): return json.loads(p.evaluate("localStorage.projects"))[0]
-def go(p, r): p.goto(B + "#" + r); p.wait_for_timeout(600)
+def go(p, r): p.goto(B + "/#" + r); p.wait_for_timeout(600)
 def pick(p, text):
     s = p.locator("#slots select").filter(has=p.locator("option", has_text=text))
     s.select_option(s.locator("option", has_text=text).get_attribute("value")); p.wait_for_timeout(500)
@@ -54,7 +56,7 @@ def upgrades_e_comparador(a, z):
     assert a.locator("#table tr").count() >= 4
 
 def recomendacao_desatualizada(a, z):
-    a.evaluate("""api('/products/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({products:[{name:'CPU r',category:'cpu',type:'personalizado',offers:[{store:'Pichau',priceCents:1000}]}]})})""")
+    a.evaluate("""fetch('/api/products/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({products:[{name:'CPU r',category:'cpu',type:'personalizado',offers:[{store:'Pichau',priceCents:1000}]}]})})""")
     go(a, "projeto"); go(z, "projeto"); a.fill("#budget", "100"); a.click("#recommend"); a.wait_for_timeout(700)
     z.fill("#budget", "1"); z.wait_for_timeout(300); a.click("text=Aplicar ao projeto"); a.wait_for_timeout(500)
     assert get(a)["components"] == [] and "mudou" in a.inner_text("#advice")
@@ -81,11 +83,12 @@ with sync_playwright() as pw:
         ctx = browser.new_context(viewport={"width": 375, "height": 700}); a, z = ctx.new_page(), ctx.new_page(); errors = []
         for p in (a, z):
             p.set_default_timeout(4000); p.on("dialog", lambda d: d.accept()); p.on("pageerror", lambda e: errors.append(str(e)))
-        a.goto(B + "#inicio"); a.wait_for_timeout(200)
+        a.goto(B + "/#inicio"); a.wait_for_timeout(200)
         a.evaluate("""localStorage.projects=JSON.stringify([{id:'p',name:'A',type:'ambos'}]);localStorage.currentProject='p'""")
         try:
             fn(a, z); assert not errors, errors[:2]; print("OK    ", fn.__name__)
         except Exception as e:
             failed.append(fn.__name__); print("FALHOU", fn.__name__, "->", str(e).splitlines()[0][:160] if str(e) else repr(e))
         ctx.close()
+server.terminate()
 sys.exit(1 if failed else 0)

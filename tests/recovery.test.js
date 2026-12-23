@@ -7,7 +7,7 @@ global.localStorage = {
   getItem: (k) => data.get(k) ?? null,
   setItem: (k, v) => { if (k === failOn) throw new Error('cota'); data.set(k, v); }
 };
-const p = require('../js/projects');
+const p = require('../docs/js/projects');
 beforeEach(() => { data.clear(); failOn = null; });
 
 const good = (id) => ({ id, name: 'Projeto ' + id, type: 'pc' });

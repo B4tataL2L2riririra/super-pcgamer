@@ -1,0 +1,25 @@
+# dependências
+node_modules/
+
+# dados locais (catálogo e backups)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.bak
+backup*/
+
+# arquivos exportados pelo próprio app
+/projeto*.json
+/projetos*.json
+/catalogo*.json
+/lista-de-compras*.json
+
+# segredos e temporários
+.env
+.env.*
+*.log
+__pycache__/
+*.zip
+.DS_Store
+Thumbs.db

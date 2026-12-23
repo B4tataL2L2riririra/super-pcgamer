@@ -1,7 +1,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 
-const app = require('./helper').app;
+process.env.DB_PATH = ':memory:';
+const app = require('../backend/server');
 
 let server, base;
 before((t, done) => {
