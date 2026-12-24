@@ -1,8 +1,8 @@
-const express = require('express');
+const { Router } = require('../router');
 const { db } = require('../database/db');
 const c = require('../services/catalog');
 
-const router = express.Router();
+const router = Router();
 
 router.get('/categories', (req, res) =>
   res.json(db.prepare('SELECT id, name, grp FROM categories ORDER BY grp, name').all()));

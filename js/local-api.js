@@ -35,19 +35,12 @@
     }
   }
 
-  function createRouter() {
-    const routes = [];
-    const add = (method) => (path, handler) => routes.push({ method, path, handler });
-    return { routes, get: add('GET'), post: add('POST'), put: add('PUT'), delete: add('DELETE') };
-  }
-
   const cache = {};
   function load(file) {
     if (cache[file]) return cache[file].exports;
     const module = { exports: {} };
     cache[file] = module;
     const require = (name) => {
-      if (name === 'express') return { Router: createRouter };
       if (name === 'node:sqlite') return { DatabaseSync };
       if (name === 'node:fs') return { readFileSync: () => window.PCSR_SCHEMA, mkdirSync() {} };
       if (name === 'node:path') return { join: (...p) => p.join('/'), dirname: (p) => p };
@@ -99,7 +92,7 @@
   async function published(name) {
     try {
       if (location.protocol.startsWith('http')) {
-        const response = await fetch(`../data/${name}`,
+        const response = await fetch(`data/${name}`,
           { cache: 'no-cache', signal: AbortSignal.timeout(5000) });
         if (response.ok) {
           return await response.json();
@@ -133,51 +126,23 @@
         load('backend/database/seed.js').seedBase();
       }
     }
-    router = [['', 'system'], ['', 'catalog'], ['/builder', 'builder']].flatMap(([prefix, name]) =>
-      load(`backend/routes/${name}.js`).routes.map((r) => ({ ...r, path: prefix + r.path })));
+    const { allRoutes } = load('backend/router.js');
+    router = allRoutes(...['system', 'catalog', 'builder'].map((name) => load(`backend/routes/${name}.js`)));
   }
   const ready = start();
 
   function handle(url, options = {}) {
     // Outra aba gravou o catálogo: recarrega antes de ler ou escrever.
     if (localStorage.getItem(REV_KEY) !== revision) openDatabase();
-    const { pathname, searchParams } = new URL(url, 'http://local');
-    const method = (options.method || 'GET').toUpperCase();
-    const path = pathname.slice('/api'.length);
-    let status = 200, payload;
-    const res = {
-      status(code) { status = code; return res; },
-      json(body) { payload = JSON.stringify(body); return res; },
-      end() { return res; }
-    };
-    const req = { params: {}, query: Object.fromEntries(searchParams), body: undefined };
-    const errors = load('backend/middleware/errors.js');
-    try {
-      if (options.body) {
-        try { req.body = JSON.parse(options.body); }
-        catch { throw Object.assign(new Error('JSON'), { status: 400, type: 'entity.parse.failed' }); }
+    let { status, body, method, path } = load('backend/router.js').dispatch(router, url, options);
+    if (method !== 'GET' && !path.startsWith('/builder') && status < 500) {
+      try { save(); } catch {
+        openDatabase(); // desfaz na memória o que não coube no navegador
+        status = 507;
+        body = JSON.stringify({ error: 'O navegador não tem espaço para salvar o catálogo. Nada foi gravado.' });
       }
-      const route = router.find((r) => {
-        if (r.method !== method) return false;
-        const names = [];
-        const pattern = r.path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; });
-        const match = path.match(new RegExp(`^${pattern}$`));
-        if (match) names.forEach((n, i) => { req.params[n] = decodeURIComponent(match[i + 1]); });
-        return !!match;
-      });
-      if (!route) errors.notFound(req, res);
-      else {
-        route.handler(req, res);
-        if (method !== 'GET' && !path.startsWith('/builder')) {
-          try { save(); } catch {
-            openDatabase(); // desfaz na memória o que não coube no navegador
-            status = 507;
-            payload = JSON.stringify({ error: 'O navegador não tem espaço para salvar o catálogo. Nada foi gravado.' });
-          }
-        }
-      }
-    } catch (error) { errors.errorHandler(error, req, res); }
-    return new Response(status === 204 ? null : payload, { status, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(body, { status, headers: { 'Content-Type': 'application/json' } });
   }
 
   const nativeFetch = window.fetch.bind(window);

@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 
 process.env.DB_PATH = ':memory:';
-const app = require('../backend/server');
+const app = require('./app');
 
 test('catálogo: CRUD, ofertas, importação e exportação', async (t) => {
   const server = app.listen(0, '127.0.0.1');

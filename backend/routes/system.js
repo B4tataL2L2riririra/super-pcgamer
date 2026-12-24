@@ -1,8 +1,8 @@
-const express = require('express');
+const { Router } = require('../router');
 const { checkConnection } = require('../database/db');
 const { version } = require('../../package.json');
 
-const router = express.Router();
+const router = Router();
 
 router.get('/health', (req, res) => {
   checkConnection(); // se falhar, o tratador de erros responde 500

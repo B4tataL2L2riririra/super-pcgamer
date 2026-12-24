@@ -1,11 +1,11 @@
-// Gera docs/js/backend.js a partir de backend/ e data/. Rode "npm run build" após mudar qualquer um.
+// Gera js/backend.js a partir de backend/ e data/. Rode "npm run build" após mudar qualquer um.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 
 const MODULES = ['backend/database/db.js', 'backend/database/seed.js', 'backend/utils/validate.js',
-  'backend/middleware/errors.js', 'backend/services/catalog.js', 'backend/services/compatibility.js',
+  'backend/middleware/errors.js', 'backend/router.js', 'backend/services/catalog.js', 'backend/services/compatibility.js',
   'backend/services/recommend.js', 'backend/services/performance.js', 'backend/routes/system.js',
   'backend/routes/catalog.js', 'backend/routes/builder.js'];
 
@@ -21,7 +21,7 @@ function bundle() {
 }
 
 if (require.main === module) {
-  fs.writeFileSync(path.join(root, 'docs/js/backend.js'), bundle());
-  fs.copyFileSync(path.join(root, 'node_modules/sql.js/dist/sql-asm.js'), path.join(root, 'docs/vendor/sql-asm.js'));
+  fs.writeFileSync(path.join(root, 'js/backend.js'), bundle());
+  fs.copyFileSync(path.join(root, 'node_modules/sql.js/dist/sql-asm.js'), path.join(root, 'vendor/sql-asm.js'));
 }
 module.exports = { bundle };

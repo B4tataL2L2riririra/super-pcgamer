@@ -22,7 +22,7 @@ navegador, sem instalação, sem servidor, sem login e sem APIs externas.
 ## Usar
 
 - Pelo link do GitHub Pages; ou
-- baixe o projeto, extraia e abra `index.html` no navegador.
+- baixe o projeto, extraia e abra `index.html` no navegador. Nada precisa ser instalado.
 
 ## Publicar no GitHub Pages
 
@@ -103,27 +103,36 @@ Formato de importação (preços em centavos):
 } ] }
 ```
 
-## Desenvolvimento (opcional, Node.js 22.13+)
+## Estrutura
 
-O site publicado está em `docs/`. A lógica de `backend/` e os dados de `data/` são
-empacotados em `docs/js/backend.js` e executados no navegador.
+| Caminho | Para que serve |
+|---|---|
+| index.html, css/, js/, vendor/ | o site publicado |
+| data/catalogo.json, data/lojas.json | editáveis direto no GitHub, sem comandos |
+| backend/, data/categories.json | fonte das regras; gera js/backend.js |
+| scripts/build-static.js | gera js/backend.js e vendor/sql-asm.js |
+| tests/ | testes automáticos |
+
+## Desenvolvimento (só para alterar o código, Node.js 22.13+)
+
+Necessário apenas após mudar `backend/`, `data/categories.json` ou a versão no `package.json`.
+Não edite `js/backend.js` à mão.
 
     npm ci
-    npm run build   # obrigatório após mudar backend/ ou data/
+    npm run build
     npm test
 
-A cópia embutida do catálogo base (usada ao abrir do disco) só muda com `npm run build`.
-
-Testes de navegador (Python com Playwright):
-
-    pip install playwright && python -m playwright install chromium
-    sh tests/browser/rodar.sh
+Aberto do disco (`file://`), o site usa a cópia de `catalogo.json` e `lojas.json` do último build.
 
 ## Terceiros
 
-SQLite no navegador por [sql.js](https://github.com/sql-js/sql.js) 1.13.0 (licença MIT em
-`docs/vendor/`).
+SQLite no navegador por [sql.js](https://github.com/sql-js/sql.js) 1.13.0 (MIT, licença em `vendor/`).
 
 ## Limitações conhecidas
 
-Veja `PROJECT_STATUS.md`.
+- O backup é manual (Configurações → Cópia de segurança). Imagens de produtos não são exibidas.
+- Excluir um produto ou mudar sua categoria deixa o item do projeto "fora do catálogo".
+- O `localStorage` é limitado e sem bloqueio; gravações simultâneas podem se perder.
+- O endereço `usuario.github.io` é compartilhado entre os seus sites do Pages.
+- Não há regras para radiadores, saídas de vídeo e largura dos módulos de memória.
+- Testado no Chromium; não testado no Firefox nem no Safari.

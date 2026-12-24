@@ -7,8 +7,8 @@ global.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => 
 const { check } = require('../backend/services/compatibility');
 const { recommend } = require('../backend/services/recommend');
 const { performance } = require('../backend/services/performance');
-const projects = require('../docs/js/projects');
-const app = require('../backend/server');
+const projects = require('../js/projects');
+const app = require('./app');
 
 const status = (parts) => check(parts).map((r) => r.status);
 

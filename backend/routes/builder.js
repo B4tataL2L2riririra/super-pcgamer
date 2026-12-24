@@ -1,11 +1,11 @@
-const express = require('express');
+const { Router } = require('../router');
 const { getProduct, listProducts } = require('../services/catalog');
 const { check } = require('../services/compatibility');
 const { recommend } = require('../services/recommend');
 const { performance } = require('../services/performance');
 const v = require('../utils/validate');
 
-const router = express.Router();
+const router = Router();
 
 router.post('/compatibility', (req, res) => {
   const items = req.body?.items;
