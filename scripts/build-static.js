@@ -12,7 +12,7 @@ const MODULES = ['backend/database/db.js', 'backend/database/seed.js', 'backend/
 function bundle() {
   const parts = MODULES.map((file) =>
     `${JSON.stringify(file)}: function (module, exports, require, process, __dirname) {\n${read(file)}\n}`);
-  const data = Object.fromEntries(['data/categories.json', 'data/products.json', 'package.json']
+  const data = Object.fromEntries(['data/categories.json', 'data/catalogo_base.json', 'package.json']
     .map((file) => [file, file === 'package.json' ? { version: JSON.parse(read(file)).version } : JSON.parse(read(file))]));
   return '// ARQUIVO GERADO por scripts/build-static.js. Não edite.\n' +
     `window.PCSR_SCHEMA = ${JSON.stringify(read('backend/database/schema.sql'))};\n` +

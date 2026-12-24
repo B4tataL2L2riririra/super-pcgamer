@@ -14,6 +14,6 @@ module.exports = { seedBase };
 
 if (require.main === module) {
   seedBase();
-  const { importProducts } = require('../services/catalog');
-  console.log(importProducts(require('../../data/products.json').products));
+  const { syncBase } = require('../services/catalog');
+  console.log(syncBase(require('../../data/catalogo_base.json').products));
 }

@@ -45,6 +45,19 @@ Na versão antiga, exporte o catálogo e os projetos. No site novo, importe os d
 (importe o catálogo primeiro). Cada arquivo de importação pode ter até 5 MB (projetos: até 200 por arquivo;
 o catálogo é importado em lotes, sem limite de itens além do tamanho).
 
+## Catálogo base compartilhado
+
+`data/catalogo_base.json` é carregado para todos a cada abertura. Para atualizar, edite o arquivo
+no GitHub e faça commit; o Pages publica em alguns minutos (publicação pela pasta `/ (root)`).
+
+- Produtos novos aparecem para todos, sem duplicar os que a pessoa já tem.
+- Atualizações só se aplicam a produtos que a pessoa não alterou. Excluídos não voltam.
+- Remover um item da base não o apaga de quem já recebeu.
+- Para poder renomear depois, dê a cada item um `id` de texto fixo, desde o início.
+
+A importação aceita lista simples ou `{ "products": [...] }`, por exemplo:
+`[{ "nome": "CPU X", "categoria": "Processador", "preco": "899,90", "loja": "KaBuM!" }]`
+
 ## Primeiros passos
 
 1. Os produtos de referência não têm preço. Cadastre os seus em **Catálogo → Novo produto**
@@ -93,7 +106,7 @@ empacotados em `docs/js/backend.js` e executados no navegador.
     npm run build   # obrigatório após mudar backend/ ou data/
     npm test
 
-Mudanças em `data/products.json` valem só para quem ainda não tem catálogo salvo.
+A cópia embutida do catálogo base (usada ao abrir do disco) só muda com `npm run build`.
 
 Testes de navegador (Python com Playwright):
 

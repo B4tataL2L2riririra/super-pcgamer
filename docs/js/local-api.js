@@ -95,13 +95,37 @@
     localStorage.setItem(REV_KEY, revision);
   }
 
+  // Lê a base publicada. Sem rede ou aberto do disco (file://), usa a cópia embutida no build.
+  async function baseCatalog() {
+    try {
+      if (location.protocol.startsWith('http')) {
+        const response = await fetch('../data/catalogo_base.json',
+          { cache: 'no-cache', signal: AbortSignal.timeout(5000) });
+        if (response.ok) {
+          const data = await response.json();
+          if (Array.isArray(data?.products)) return data.products;
+        }
+        console.warn('Catálogo base publicado indisponível ou inválido; usando a cópia embutida.');
+      }
+    } catch (error) { console.warn('Catálogo base:', error.message); }
+    return window.PCSR_DATA['data/catalogo_base.json'].products;
+  }
+
   async function start() {
     SQL = await initSqlJs();
+    const base = await baseCatalog();
     const isNew = openDatabase();
     load('backend/database/seed.js').seedBase();
-    if (isNew) {
-      load('backend/services/catalog.js').importProducts(window.PCSR_DATA['data/products.json'].products);
-      save();
+    const synced = load('backend/services/catalog.js').syncBase(base);
+    if (synced.errors.length) console.warn('Itens ignorados no catálogo base:', synced.errors);
+    if (isNew || synced.changed) {
+      try {
+        save();
+        for (const [id, from, to] of synced.renamed) window.renameProduct?.(id, from, to);
+      } catch {
+        openDatabase(); // sem espaço: segue com o que já estava salvo
+        load('backend/database/seed.js').seedBase();
+      }
     }
     router = [['', 'system'], ['', 'catalog'], ['/builder', 'builder']].flatMap(([prefix, name]) =>
       load(`backend/routes/${name}.js`).routes.map((r) => ({ ...r, path: prefix + r.path })));
