@@ -40,8 +40,13 @@ function listProducts({ q, category, sort } = {}) {
   let products = db.prepare(`SELECT * FROM products ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY name`)
     .all(...params).map(full);
   if (q) {
-    const term = String(q).toLocaleLowerCase('pt-BR');
-    products = products.filter((p) => p.name.toLocaleLowerCase('pt-BR').includes(term));
+    // Todas as palavras, em nome, marca ou modelo, sem diferenciar acentos.
+    const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const terms = plain(String(q)).split(/\s+/).filter(Boolean);
+    products = products.filter((p) => {
+      const text = plain(`${p.name} ${p.brand} ${p.model}`);
+      return terms.every((t) => text.includes(t));
+    });
   }
   if (sort === 'price_asc' || sort === 'price_desc') {
     const dir = sort === 'price_asc' ? 1 : -1;
@@ -114,6 +119,17 @@ const createProduct = (input) => transaction(() => getProduct(write(input)));
 const updateProduct = (id, input) => transaction(() => getProduct(write(input, getProduct(id).id)));
 const createOffer = (input) => transaction(() => writeOffer(input));
 
+const priceHistory = (productId) => db.prepare(`
+  SELECT s.name AS store, h.price_cents AS priceCents, h.freight_cents AS freightCents, h.recorded_at AS recordedAt
+  FROM price_history h JOIN offers o ON o.id = h.offer_id JOIN stores s ON s.id = o.store_id
+  WHERE o.product_id = ? ORDER BY h.id DESC LIMIT 50`).all(getProduct(productId).id);
+
+function deleteOffer(id) {
+  if (!db.prepare('SELECT 1 FROM offers WHERE id = ?').get(Number(id))) throw new v.HttpError(404, 'Oferta não encontrada.');
+  db.prepare('DELETE FROM offers WHERE id = ?').run(Number(id));
+  log('delete-offer', String(id));
+}
+
 function deleteProduct(id) {
   const p = getProduct(id);
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
@@ -144,4 +160,4 @@ function importProducts(list) {
 }
 
 module.exports = { listProducts, getProduct, createProduct, updateProduct, deleteProduct,
-  importProducts, saveStore, createOffer, offersOf };
+  importProducts, saveStore, createOffer, offersOf, deleteOffer, priceHistory };

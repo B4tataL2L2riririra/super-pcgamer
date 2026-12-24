@@ -57,7 +57,8 @@ function initProjects() {
     list.replaceChildren(...projects.map((p) => {
       const info = element('div', '');
       info.append(element('strong', p.name), element('div',
-        `${TYPES[p.type]}. Orçamento ${money(p.budgetCents)}. Alterado em ${new Date(p.updatedAt).toLocaleDateString('pt-BR')}.`, 'muted'));
+        `${TYPES[p.type]}. Orçamento ${money(p.budgetCents)}, selecionado ${money(p.totalCents)} em ${activeItems(p).length} item(ns). Alterado em ${new Date(p.updatedAt).toLocaleDateString('pt-BR')}.`, 'muted'));
+      if (p.budgetCents && p.totalCents > p.budgetCents) info.append(element('div', `Acima do orçamento em ${money(p.totalCents - p.budgetCents)}.`, 'warn'));
       const actions = element('div', '', 'actions');
       actions.append(
         button('Abrir', () => openProject(p.id), ''),
@@ -82,7 +83,7 @@ function initProjects() {
     const lines = [];
     for (const file of event.target.files) {
       try {
-        if (file.size > 1024 * 1024) throw new Error('maior que 1 MB.');
+        if (file.size > 5 * 1024 * 1024) throw new Error('maior que 5 MB.');
         const r = importProjects(await file.text());
         lines.push(`${file.name}: ${r.imported} importados, ${r.duplicates} repetidos, ${r.errors} inválidos.`);
       } catch (error) { lines.push(`${file.name}: ${error.message}`); }
@@ -115,6 +116,15 @@ function initEditor() {
       if (id !== skip) inputs[id].value = key === 'budgetCents' ? project.budgetCents / 100 : project[key];
     }
     total.textContent = money(project.totalCents);
+    const rest = project.budgetCents - project.totalCents;
+    const info = byId('budget-info');
+    info.className = project.budgetCents && rest < 0 ? 'warn' : 'muted';
+    info.textContent = !project.budgetCents ? 'Defina um orçamento para acompanhar o saldo e pedir recomendações.'
+      : rest >= 0 ? `Restam ${money(rest)} de ${money(project.budgetCents)}.` : `${money(-rest)} acima do orçamento de ${money(project.budgetCents)}.`;
+    if (project.type === 'ambos') info.textContent += ` PC ${money(sumPrices(project.components))}, simulador ${money(sumPrices(project.equipment))}.`;
+    const hidden = project.components.length + project.equipment.length - activeItems(project).length;
+    if (hidden) info.textContent += ` ${hidden} item(ns) do outro tipo seguem guardados, fora do total.`;
+    total.parentElement.style.setProperty('--used', project.budgetCents ? Math.min(100, project.totalCents / project.budgetCents * 100) + '%' : '0%');
     goPc.hidden = project.type === 'sim';
     goSim.hidden = project.type === 'pc';
   }

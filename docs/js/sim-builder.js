@@ -3,8 +3,9 @@ const LEVELS = { basico: 'Básico', intermediario: 'Intermediário', avancado: '
 const COCKPITS = { completo: 'Cockpit completo', modular: 'Estrutura modular', personalizado: 'Estrutura personalizada' };
 
 // Devolve o que falta e o que a instalação exige, a partir das categorias escolhidas.
-function simRequirements({ modality, cockpit }, equipment) {
+function simRequirements({ modality, cockpit }, equipment, components = []) {
   const chosen = new Set(equipment.map((i) => i.category));
+  const hasMonitor = components.some((i) => i.category === 'monitor');
   const out = [];
   const need = (label, categories, kind = 'Necessário') => {
     if (!categories.some((c) => chosen.has(c))) out.push(`${kind}: ${label}.`);
@@ -12,7 +13,7 @@ function simRequirements({ modality, cockpit }, equipment) {
   need('base do volante', ['base-dd', 'base-belt-gear']);
   need('volante', ['wheel']);
   need('pedais', ['pedals', 'pedals-loadcell']);
-  need('monitor ou VR', ['ultrawide', 'triple', 'vr'], 'Necessário (se o projeto não tiver monitor do PC)');
+  if (!hasMonitor) need('monitor ou VR', ['ultrawide', 'triple', 'vr'], 'Necessário (se o projeto não tiver monitor do PC)');
   if (cockpit !== 'personalizado') need('cockpit', ['cockpit']);
   if (cockpit === 'modular') { need('banco', ['seat'], 'Recomendado'); need('suportes', ['mount'], 'Recomendado'); }
   if (['rally', 'drift', 'stock'].includes(modality)) need('câmbio', ['shifter'], 'Recomendado');
@@ -32,7 +33,8 @@ async function initSimBuilder() {
     const update = () => {
       for (const id of Object.keys(fields)) byId(id).value = project().sim[id];
       byId('requirements').replaceChildren(
-        ...simRequirements(project().sim, project().equipment).map((text) => element('li', text)));
+        ...simRequirements(project().sim, project().equipment, project().type === 'ambos' ? project().components : [])
+          .map((text) => element('li', text)));
     };
     for (const id of Object.keys(fields)) {
       byId(id).onchange = () => { save({ sim: { ...project().sim, [id]: byId(id).value } }); update(); };

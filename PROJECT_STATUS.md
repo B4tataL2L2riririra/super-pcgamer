@@ -24,17 +24,30 @@ Cada tela grava só o que mudou; conflitos pedem escolha; excluído não volta.
 ### C3: recomendação respeita peças mantidas
 Peças marcadas como mantidas entram na compatibilidade e no orçamento.
 
+### Melhorias de funcionalidades e usabilidade (dezembro de 2026)
+- H1: especificações com unidade são normalizadas; valor ilegível vira "não verificada"; nota fora de 0 a 100 é ignorada.
+- H3: o total conta só o tipo atual (o resto fica guardado); o editor recalcula e mostra os alertas.
+- H4: excluir ofertas; loja, frete e link podem ser apagados na lista de compras.
+- H7: importação de catálogo em lotes de 500, arquivo de até 5 MB.
+- Novas regras opcionais: capacidade e encaixes de memória, TDP do cooler, consumo estimado.
+- Nível do simulador limita a recomendação; itens opcionais por modalidade e cockpit.
+- Renomear produto atualiza os projetos deste navegador (se a categoria não mudar).
+- Telas: ver "O que dá para fazer" no README.
+
+### Balanceamento da recomendação
+Antes trocava uma peça por vez a partir da montagem mais barata (não mudava processador e placa-mãe
+juntos). Agora há trocas em par e busca com poda, fatias por categoria e penalidade para processador e
+placa de vídeo muito desiguais. Os pesos são uma heurística, não medição de desempenho.
+
 ## Pendente
-- H1: validar specs ("750W" gera falsa incompatibilidade; 1e999 vira null; score acima de 100).
-- H3: alertas podem ficar antigos; trocar o tipo do projeto mantém itens fora do tipo no total.
-- H4: excluir ofertas; limpar loja/frete na lista de compras.
-- H6: backup é pela exportação do catálogo e dos projetos.
-- H7: catálogo acima de 1 MB ou 1000 itens não pode ser reimportado.
-- Imagens não são exibidas; o nível do simulador não influencia recomendações.
+- H6: backup é manual (Configurações → Cópia de segurança).
+- Imagens de produtos não são exibidas.
 - Rotas /api/builder/recalculate e /api/compare não existem.
+- Sem regras para radiadores, saídas de vídeo (Triple Screen) e largura de módulos de memória.
 
 ## Problemas conhecidos
-- Renomear um produto desfaz o vínculo com projetos que o usam.
+- Mudar a categoria de um produto, ou excluí-lo, deixa o item do projeto "fora do catálogo".
+- Projetos importados de outro navegador não são renomeados junto com o catálogo.
 - localStorage não tem bloqueio: gravações no mesmo instante podem se perder.
 - Catálogo e projetos dividem o espaço do localStorage; cheio, nada novo é salvo.
 - A origem username.github.io é compartilhada entre os seus sites do GitHub Pages.
@@ -46,4 +59,4 @@ Testada em Chromium por file:// e em hospedagem estática local em subpasta.
 Ainda não testada no GitHub Pages real, no Firefox nem no Safari.
 
 ## Próxima etapa
-H1 (validação de especificações).
+Testar no GitHub Pages real, no Firefox e no Safari.

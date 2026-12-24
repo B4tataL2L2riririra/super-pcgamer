@@ -4,6 +4,21 @@ Monta PCs gamer e simuladores de corrida: catálogo, compatibilidade, orçamento
 recomendação, comparador, lista de compras e upgrades. Site estático: roda todo no
 navegador, sem instalação, sem servidor, sem login e sem APIs externas.
 
+## O que dá para fazer
+
+- **Configuradores:** peças em ordem de montagem, aviso de incompatibilidade antes da escolha
+  (com opção de ocultar), lista do que falta, saldo do orçamento e atualização de preço pelo catálogo.
+- **Recomendação:** respeita peças mantidas e orçamento, e procura a combinação compatível de maior valor.
+  Cada categoria tem uma fatia de referência (no PC, placa de vídeo e processador primeiro); com nota de
+  desempenho (`score`, 0 a 100, em qualquer categoria) em dois ou mais produtos, vale a nota, e sem ela
+  o preço é só uma aproximação. No simulador, o nível escolhido é um teto e
+  câmbio, freio de mão, banco e suportes entram quando a modalidade ou o cockpit pedem e há saldo.
+- **Catálogo:** busca por nome, marca e modelo; campos guiados de especificação; várias ofertas por
+  produto, com edição, exclusão e histórico de preços.
+- **Comparador:** filtro por categoria, só diferenças e menor preço marcado.
+- **Lista de compras:** resumo por loja, itens comprados, exportação em JSON ou CSV.
+- **Upgrades:** o que cada passo substitui, gasto acumulado, reordenar e marcar como feito.
+
 ## Usar
 
 - Pelo link do GitHub Pages; ou
@@ -27,8 +42,8 @@ O espaço é limitado (em teste no Chromium, o catálogo parou perto de 8 mil pr
 ### Vindo da versão com servidor
 
 Na versão antiga, exporte o catálogo e os projetos. No site novo, importe os dois
-(importe o catálogo primeiro). Cada arquivo de importação pode ter no máximo 1 MB
-e o de catálogo, 1000 produtos.
+(importe o catálogo primeiro). Cada arquivo de importação pode ter até 5 MB (projetos: até 200 por arquivo;
+o catálogo é importado em lotes, sem limite de itens além do tamanho).
 
 ## Primeiros passos
 
@@ -38,21 +53,26 @@ e o de catálogo, 1000 produtos.
 
 ## Especificações usadas pelas regras
 
-Números sem unidade (`750`, não `"750W"`).
+Prefira números sem unidade (`750`). Texto como `"750W"` ou `"8,5 Nm"` também é entendido;
+o que não for número conta como dado ausente. Os campos de memória, cooler e consumo são opcionais.
+
+O consumo estimado (só quando a placa de vídeo tem `tdp_w`) soma TDP do processador, TDP da placa
+e 100 W para o restante. É uma aproximação, não substitui a recomendação do fabricante.
 
 | Categoria | Campos |
 |---|---|
-| cpu | socket, score |
-| motherboard | socket, memory_type, form_factor, m2_slots, sata_ports |
-| ram | memory_type |
-| gpu | length_mm, recommended_psu_w, pcie_8pin, pcie_16pin, score, fps_Jogo_1080p |
+| cpu | socket, score, tdp_w |
+| motherboard | socket, memory_type, form_factor, m2_slots, sata_ports, memory_slots, max_memory_gb |
+| ram | memory_type, capacity_gb, modules |
+| gpu | length_mm, recommended_psu_w, tdp_w, pcie_8pin, pcie_16pin, score, fps_Jogo_1080p |
 | psu | watts, pcie_8pin, pcie_16pin |
 | case | form_factors (`"mATX,ITX"`), max_gpu_mm, max_cooler_mm |
-| cooler | sockets (`"AM4,AM5"`), height_mm |
+| cooler | sockets (`"AM4,AM5"`), height_mm, max_tdp_w |
 | ssd, storage | interface (`"M.2"` ou `"SATA"`) |
 | base-dd, base-belt-gear | quick_release, torque_nm |
 | wheel | quick_release |
 | cockpit | max_torque_nm |
+| equipamentos do simulador | level (`"Básico"` a `"Profissional"`) |
 
 Formato de importação (preços em centavos):
 
@@ -82,6 +102,7 @@ Testes de navegador (Python com Playwright):
     python tests/browser/c2_abas.py
     python tests/browser/c2_regressao.py
     python tests/browser/c3_manter.py
+    python tests/browser/melhorias.py
 
 ## Terceiros
 

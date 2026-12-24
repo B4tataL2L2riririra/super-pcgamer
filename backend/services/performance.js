@@ -1,6 +1,8 @@
 // Só usa dados cadastrados: specs.score (0 a 100) e specs como "fps_Jogo_1080p" na placa de vídeo.
+const { num } = require('../utils/validate');
+const score = (v) => { const n = num(v); return n > 0 && n <= 100 ? n : 0; };
 function performance(cpu, gpu) {
-  const a = Number(cpu?.score), b = Number(gpu?.score);
+  const a = score(cpu?.score), b = score(gpu?.score);
   const lines = [];
   if (a > 0 && b > 0) {
     lines.push(`Pontuação estimada: ${Math.round(a * 0.4 + b * 0.6)}/100 (40% processador, 60% placa de vídeo).`);

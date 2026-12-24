@@ -9,6 +9,11 @@ const init = {
   async inicio() {
     const status = document.getElementById('status');
     try {
+      const last = loadProjects().find((p) => p.id === storage.get('currentProject', ''));
+      const resume = byId('resume');
+      if (last) { resume.textContent = `Continuar "${last.name}"`; resume.hidden = false; }
+    } catch { /* o aviso de armazenamento aparece nas telas de projeto */ }
+    try {
       await api('/health');
       status.textContent = 'Catálogo local carregado neste navegador.';
     } catch {
@@ -26,6 +31,10 @@ const init = {
   projetos: initProjects,
   projeto: initEditor,
   configuracoes() {
+    byId('backup-projects').addEventListener('click', () => {
+      try { download(loadProjects(), 'projetos.json'); }
+      catch { byId('message').textContent = STORAGE_ERROR; }
+    });
     const accent = document.getElementById('accent');
     accent.value = storage.get('accent', 'azul');
     accent.addEventListener('change', () => {

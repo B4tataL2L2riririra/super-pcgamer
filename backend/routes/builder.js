@@ -43,6 +43,23 @@ router.post('/recommend', (req, res) => {
   res.json(result);
 });
 
+// Marca, antes de escolher, quais produtos entrariam em conflito com o que já está montado.
+router.post('/options', (req, res) => {
+  const items = req.body?.items;
+  if (!Array.isArray(items) || items.length > 100) v.fail('Envie "items" como lista.');
+  const products = listProducts();
+  const chosen = items.map((i) => products.find((p) => p.id === i?.productId && p.name === i.name)).filter(Boolean);
+  const bad = (parts) => check(parts).filter((r) => r.status === 'incompativel').map((r) => `${r.rule}: ${r.message}`);
+  const result = {};
+  for (const product of products) {
+    const others = Object.fromEntries(chosen.filter((p) => p.category !== product.category).map((p) => [p.category, p.specs]));
+    const before = bad(others);
+    const found = bad({ ...others, [product.category]: product.specs }).filter((m) => !before.includes(m));
+    if (found.length) result[product.id] = found.join(' ');
+  }
+  res.json(result);
+});
+
 router.post('/performance', (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
   const specs = (category) => {

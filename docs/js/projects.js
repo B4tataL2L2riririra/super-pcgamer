@@ -9,6 +9,10 @@ const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 const date = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : new Date().toISOString());
 
+// Itens do tipo atual do projeto. Os do outro tipo ficam guardados, fora do total.
+const activeItems = (p) => [...(p.type === 'sim' ? [] : p.components), ...(p.type === 'pc' ? [] : p.equipment)];
+const sumPrices = (items) => items.reduce((sum, i) => sum + i.priceCents, 0);
+
 // Copia só campos conhecidos; tudo que vem de arquivo passa por aqui.
 function clean(p) {
   if (!p || typeof p !== 'object' || !str(p.name, 100) || !Object.hasOwn(TYPES, p.type)) {
@@ -20,7 +24,7 @@ function clean(p) {
       category: str(i.category, 40), priceCents: int(i.priceCents), bought: i.bought === true,
       store: str(i.store, 80), url: /^https?:\/\//i.test(str(i.url, 500)) ? str(i.url, 500) : '',
       freightCents: Number.isSafeInteger(i.freightCents) && i.freightCents >= 0 ? i.freightCents : null,
-      benefit: str(i.benefit, 200) }));
+      benefit: str(i.benefit, 200), ...(i.own === true && { own: true }) }));
   const components = items(p.components), equipment = items(p.equipment);
   return {
     id: str(p.id, 40) || newId(), name: str(p.name, 100), type: p.type,
@@ -29,7 +33,7 @@ function clean(p) {
     components, equipment, upgrades: items(p.upgrades),
     sim: { modality: str(p.sim?.modality, 20) || 'geral', level: str(p.sim?.level, 20) || 'basico',
       cockpit: str(p.sim?.cockpit, 20) || 'completo' },
-    totalCents: [...components, ...equipment].reduce((sum, i) => sum + i.priceCents, 0),
+    totalCents: sumPrices(activeItems({ type: p.type, components, equipment })),
     alerts: (Array.isArray(p.alerts) ? p.alerts : []).map((a) => str(a, 300)).filter(Boolean).slice(0, 50),
     notes: str(p.notes, 2000), createdAt: date(p.createdAt), updatedAt: date(p.updatedAt)
   };
@@ -158,7 +162,20 @@ function sameUnit(p, q, key) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const retotal = (p) => { p.totalCents = [...p.components, ...p.equipment].reduce((s, i) => s + i.priceCents, 0); };
+const retotal = (p) => { p.totalCents = sumPrices(activeItems(p)); };
+
+// Renomear no catálogo não desfaz o vínculo: atualiza o nome nos projetos deste navegador.
+function renameProduct(productId, from, to) {
+  if (from === to) return;
+  const list = loadProjects();
+  let changed = false;
+  for (const project of list) {
+    for (const item of LISTS.flatMap((key) => project[key])) {
+      if (item.productId === productId && item.name === from) { item.name = to; changed = true; }
+    }
+  }
+  if (changed) saveProjects(list);
+}
 const pending = new Map(); // id -> { unidade: valor local ainda não gravado (conflito) }
 
 // "project" é sempre o que a tela mostra; só o que ela mudar em relação a isso é gravado.
@@ -255,5 +272,5 @@ function importProjects(text) {
 
 if (typeof module !== 'undefined') {
   module.exports = { clean, loadProjects, createProject, duplicateProject, removeProject, importProjects, recoveryData,
-    openDraft, resolveConflict, saveAlerts, itemsSignature };
+    openDraft, resolveConflict, saveAlerts, itemsSignature, activeItems, renameProduct };
 }

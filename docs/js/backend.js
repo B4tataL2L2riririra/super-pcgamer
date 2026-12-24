@@ -71,6 +71,18 @@ function cents(value, field) {
   return value;
 }
 
+// Especificações numéricas aceitam "750", "750 W" ou "8,5 Nm". O que não for número vira "sem dado".
+const UNITS = { watts: 'w', recommended_psu_w: 'w', tdp_w: 'w', max_tdp_w: 'w', length_mm: 'mm', max_gpu_mm: 'mm',
+  height_mm: 'mm', max_cooler_mm: 'mm', torque_nm: 'nm', max_torque_nm: 'nm', capacity_gb: 'gb', max_memory_gb: 'gb',
+  modules: '', memory_slots: '', m2_slots: '', sata_ports: '', pcie_8pin: '', pcie_16pin: '', score: '' };
+function num(value, unit = '') {
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : undefined;
+  if (typeof value !== 'string') return undefined;
+  const match = value.trim().match(/^(\d+(?:[.,]\d+)?)\s*([a-z]*)$/i);
+  if (!match || (match[2] && match[2].toLowerCase() !== unit)) return undefined;
+  return Number(match[1].replace(',', '.'));
+}
+
 function product(input) {
   if (!isObject(input)) fail('Produto inválido.');
   const image = text(input.image, 'image', 500);
@@ -78,10 +90,13 @@ function product(input) {
   const specs = input.specs ?? {};
   if (!isObject(specs) || Object.keys(specs).length > 50) fail('specs: objeto com até 50 itens.');
   for (const [k, v] of Object.entries(specs)) {
-    if (k.length > 60 || !['string', 'number', 'boolean'].includes(typeof v) || String(v).length > 200) {
+    if (k.length > 60 || !['string', 'number', 'boolean'].includes(typeof v) || String(v).length > 200 ||
+        (typeof v === 'number' && !Number.isFinite(v))) {
       fail(`specs.${k.slice(0, 60)}: valor inválido.`);
     }
   }
+  const clean = Object.fromEntries(Object.entries(specs).map(([k, value]) =>
+    [k, Object.hasOwn(UNITS, k) ? num(value, UNITS[k]) ?? value : value]));
   if (!['real', 'referencia', 'personalizado'].includes(input.type)) {
     fail('type: use real, referencia ou personalizado.');
   }
@@ -91,11 +106,11 @@ function product(input) {
     model: text(input.model, 'model', 100),
     category: text(input.category, 'category', 40, true),
     description: text(input.description, 'description', 1000),
-    image, specs, type: input.type
+    image, specs: clean, type: input.type
   };
 }
 
-module.exports = { HttpError, fail, isObject, text, url, cents, product };
+module.exports = { HttpError, fail, isObject, text, url, cents, product, num };
 
 },
 "backend/middleware/errors.js": function (module, exports, require, process, __dirname) {
@@ -161,8 +176,13 @@ function listProducts({ q, category, sort } = {}) {
   let products = db.prepare(`SELECT * FROM products ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY name`)
     .all(...params).map(full);
   if (q) {
-    const term = String(q).toLocaleLowerCase('pt-BR');
-    products = products.filter((p) => p.name.toLocaleLowerCase('pt-BR').includes(term));
+    // Todas as palavras, em nome, marca ou modelo, sem diferenciar acentos.
+    const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const terms = plain(String(q)).split(/\s+/).filter(Boolean);
+    products = products.filter((p) => {
+      const text = plain(`${p.name} ${p.brand} ${p.model}`);
+      return terms.every((t) => text.includes(t));
+    });
   }
   if (sort === 'price_asc' || sort === 'price_desc') {
     const dir = sort === 'price_asc' ? 1 : -1;
@@ -235,6 +255,17 @@ const createProduct = (input) => transaction(() => getProduct(write(input)));
 const updateProduct = (id, input) => transaction(() => getProduct(write(input, getProduct(id).id)));
 const createOffer = (input) => transaction(() => writeOffer(input));
 
+const priceHistory = (productId) => db.prepare(`
+  SELECT s.name AS store, h.price_cents AS priceCents, h.freight_cents AS freightCents, h.recorded_at AS recordedAt
+  FROM price_history h JOIN offers o ON o.id = h.offer_id JOIN stores s ON s.id = o.store_id
+  WHERE o.product_id = ? ORDER BY h.id DESC LIMIT 50`).all(getProduct(productId).id);
+
+function deleteOffer(id) {
+  if (!db.prepare('SELECT 1 FROM offers WHERE id = ?').get(Number(id))) throw new v.HttpError(404, 'Oferta não encontrada.');
+  db.prepare('DELETE FROM offers WHERE id = ?').run(Number(id));
+  log('delete-offer', String(id));
+}
+
 function deleteProduct(id) {
   const p = getProduct(id);
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
@@ -265,13 +296,20 @@ function importProducts(list) {
 }
 
 module.exports = { listProducts, getProduct, createProduct, updateProduct, deleteProduct,
-  importProducts, saveStore, createOffer, offersOf };
+  importProducts, saveStore, createOffer, offersOf, deleteOffer, priceHistory };
 
 },
 "backend/services/compatibility.js": function (module, exports, require, process, __dirname) {
 // Regras explícitas. Sem dado suficiente, o resultado é "nao_verificada".
+const { num } = require('../utils/validate');
 const has = (...v) => v.every((x) => x !== undefined && x !== '');
-const list = (v) => String(v).toUpperCase().split(',').map((x) => x.trim());
+// Grafias equivalentes: "Micro-ATX" = "mATX", "Mini ITX" = "ITX".
+const form = (v) => String(v).toUpperCase().replace(/[\s_-]/g, '').replace(/^(MICRO|U|µ)ATX$/, 'MATX').replace(/^MINIITX$/, 'ITX');
+const list = (v) => String(v).split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+const drive = (v) => {
+  const s = String(v ?? '').toUpperCase().replace(/\s/g, '');
+  return /^(M\.?2|NVME)/.test(s) ? 'M.2' : /^SATA/.test(s) ? 'SATA' : '';
+};
 const same = (a, b) => String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
 
 // parts: { categoria: specs }
@@ -282,36 +320,55 @@ function check(parts) {
     message: ok === null ? `Faltam dados: ${missing}.` : ok ? good : bad
   });
   const { cpu, motherboard: mb, ram, gpu, psu, case: box, cooler } = parts;
+  // Compara números; sem número válido dos dois lados, fica "não verificada".
+  const limit = (rule, a, b, unit, good, bad, missing) => {
+    const x = num(a, unit), y = num(b, unit);
+    add(rule, x === undefined || y === undefined ? null : x <= y, good, bad(x, y), missing);
+  };
 
   if (cpu && mb) add('Socket', has(cpu.socket, mb.socket) ? same(cpu.socket, mb.socket) : null,
     `Processador e placa-mãe usam ${mb.socket}.`, `Processador ${cpu.socket}, placa-mãe ${mb.socket}.`, 'socket');
   if (ram && mb) add('Memória', has(ram.memory_type, mb.memory_type) ? same(ram.memory_type, mb.memory_type) : null,
     `Memória e placa-mãe são ${mb.memory_type}.`, `Memória ${ram.memory_type}, placa-mãe ${mb.memory_type}.`, 'memory_type');
-  if (mb && box) add('Formato', has(mb.form_factor, box.form_factors) ? list(box.form_factors).includes(String(mb.form_factor).toUpperCase()) : null,
+  if (mb && box) add('Formato', has(mb.form_factor, box.form_factors) ? list(box.form_factors).map(form).includes(form(mb.form_factor)) : null,
     `O gabinete aceita ${mb.form_factor}.`, `O gabinete não aceita ${mb.form_factor}.`, 'form_factor e form_factors');
-  if (gpu && box) add('Tamanho da placa de vídeo', has(gpu.length_mm, box.max_gpu_mm) ? Number(gpu.length_mm) <= Number(box.max_gpu_mm) : null,
-    'A placa de vídeo cabe no gabinete.', `Placa de ${gpu.length_mm} mm, limite de ${box.max_gpu_mm} mm.`, 'length_mm e max_gpu_mm');
+  if (gpu && box) limit('Tamanho da placa de vídeo', gpu.length_mm, box.max_gpu_mm, 'mm',
+    'A placa de vídeo cabe no gabinete.', (x, y) => `Placa de ${x} mm, limite de ${y} mm.`, 'length_mm e max_gpu_mm');
+  // Regras opcionais: só aparecem quando algum dos lados informa o dado.
+  const optional = (a, b) => has(a) || has(b);
+  if (ram && mb && optional(ram.capacity_gb && mb.max_memory_gb, mb.max_memory_gb)) limit('Capacidade de memória', ram.capacity_gb, mb.max_memory_gb, 'gb',
+    'A placa-mãe aceita essa capacidade de memória.', (x, y) => `Memória de ${x} GB, a placa-mãe aceita até ${y} GB.`, 'capacity_gb e max_memory_gb');
+  if (ram && mb && optional(ram.modules && mb.memory_slots)) limit('Encaixes de memória', ram.modules, mb.memory_slots, '',
+    'Há encaixes para todos os módulos de memória.', (x, y) => `${x} módulos para ${y} encaixes.`, 'modules e memory_slots');
+  if (cpu && cooler && optional(cooler.max_tdp_w)) limit('Capacidade do cooler', cpu.tdp_w, cooler.max_tdp_w, 'w',
+    'O cooler dá conta do TDP do processador.', (x, y) => `Processador de ${x} W, cooler indicado até ${y} W.`, 'tdp_w e max_tdp_w');
+  if (cpu && gpu && psu && optional(gpu.tdp_w)) {
+    const a = num(cpu.tdp_w, 'w'), b = num(gpu.tdp_w, 'w'), w = num(psu.watts, 'w');
+    const draw = a === undefined || b === undefined ? undefined : a + b + 100;
+    add('Consumo estimado', draw === undefined || w === undefined ? null : w >= draw,
+      `Consumo estimado de ${draw} W (processador + placa de vídeo + 100 W para o resto); fonte de ${w} W.${w < draw * 1.2 ? ' A folga é menor que 20%.' : ''}`,
+      `Consumo estimado de ${draw} W para uma fonte de ${w} W.`, 'tdp_w e watts');
+  }
   if (gpu && psu) {
-    add('Potência da fonte', has(psu.watts, gpu.recommended_psu_w) ? Number(psu.watts) >= Number(gpu.recommended_psu_w) : null,
-      'A fonte atende a potência recomendada para a placa de vídeo.',
-      `Fonte de ${psu.watts} W, recomendado ${gpu.recommended_psu_w} W.`, 'watts e recommended_psu_w');
+    limit('Potência da fonte', gpu.recommended_psu_w, psu.watts, 'w', 'A fonte atende a potência recomendada para a placa de vídeo.',
+      (x, y) => `Fonte de ${y} W, recomendado ${x} W.`, 'watts e recommended_psu_w');
     const keys = ['pcie_8pin', 'pcie_16pin'];
-    const known = keys.every((k) => has(gpu[k], psu[k]));
-    add('Conectores da fonte', known ? keys.every((k) => Number(psu[k]) >= Number(gpu[k])) : null,
+    const known = keys.every((k) => num(gpu[k]) !== undefined && num(psu[k]) !== undefined);
+    add('Conectores da fonte', known ? keys.every((k) => num(psu[k]) >= num(gpu[k])) : null,
       'A fonte tem os conectores que a placa de vídeo pede.',
       'A fonte não tem conectores suficientes para a placa de vídeo.', 'pcie_8pin e pcie_16pin');
   }
   if (cpu && cooler) add('Cooler e processador', has(cpu.socket, cooler.sockets) ? list(cooler.sockets).includes(String(cpu.socket).toUpperCase()) : null,
     `O cooler suporta ${cpu.socket}.`, `O cooler não lista o socket ${cpu.socket}.`, 'sockets');
-  if (cooler && box) add('Altura do cooler', has(cooler.height_mm, box.max_cooler_mm) ? Number(cooler.height_mm) <= Number(box.max_cooler_mm) : null,
-    'O cooler cabe no gabinete.', `Cooler de ${cooler.height_mm} mm, limite de ${box.max_cooler_mm} mm.`, 'height_mm e max_cooler_mm (radiadores não são verificados)');
+  if (cooler && box) limit('Altura do cooler', cooler.height_mm, box.max_cooler_mm, 'mm', 'O cooler cabe no gabinete.',
+    (x, y) => `Cooler de ${x} mm, limite de ${y} mm.`, 'height_mm e max_cooler_mm (radiadores não são verificados)');
 
   const drives = [parts.ssd, parts.storage].filter(Boolean);
   if (mb && drives.length) {
-    const count = (kind) => drives.filter((d) => same(d.interface ?? '', kind)).length;
-    const known = drives.every((d) => ['M.2', 'SATA'].includes(String(d.interface).toUpperCase())) &&
-      (!count('M.2') || has(mb.m2_slots)) && (!count('SATA') || has(mb.sata_ports));
-    add('Armazenamento', known ? count('M.2') <= Number(mb.m2_slots ?? 0) && count('SATA') <= Number(mb.sata_ports ?? 0) : null,
+    const count = (kind) => drives.filter((d) => drive(d.interface) === kind).length;
+    const known = drives.every((d) => drive(d.interface)) &&
+      (!count('M.2') || num(mb.m2_slots) !== undefined) && (!count('SATA') || num(mb.sata_ports) !== undefined);
+    add('Armazenamento', known ? count('M.2') <= (num(mb.m2_slots) ?? 0) && count('SATA') <= (num(mb.sata_ports) ?? 0) : null,
       'A placa-mãe tem encaixes para o armazenamento.', 'Faltam encaixes na placa-mãe.', 'interface, m2_slots e sata_ports');
   }
   const bases = [parts['base-dd'], parts['base-belt-gear']].filter(Boolean);
@@ -320,8 +377,8 @@ function check(parts) {
   const base = bases.length === 1 ? bases[0] : null, { wheel, cockpit } = parts;
   if (base && wheel) add('Encaixe do volante', has(base.quick_release, wheel.quick_release) ? same(base.quick_release, wheel.quick_release) : null,
     'Volante e base usam o mesmo encaixe.', 'Volante e base usam encaixes diferentes.', 'quick_release');
-  if (base && cockpit) add('Torque no cockpit', has(base.torque_nm, cockpit.max_torque_nm) ? Number(base.torque_nm) <= Number(cockpit.max_torque_nm) : null,
-    'O cockpit suporta o torque da base.', `Base de ${base.torque_nm} Nm, cockpit suporta ${cockpit.max_torque_nm} Nm.`, 'torque_nm e max_torque_nm');
+  if (base && cockpit) limit('Torque no cockpit', base.torque_nm, cockpit.max_torque_nm, 'nm', 'O cockpit suporta o torque da base.',
+    (x, y) => `Base de ${x} Nm, cockpit suporta ${y} Nm.`, 'torque_nm e max_torque_nm');
   return results;
 }
 
@@ -329,21 +386,32 @@ module.exports = { check };
 
 },
 "backend/services/recommend.js": function (module, exports, require, process, __dirname) {
-// Recomendação: parte da montagem compatível mais barata e aplica a melhor troca por real gasto.
+// Recomendação: entre as montagens compatíveis que cabem no orçamento, procura a de maior valor.
+// Cada categoria tem uma fatia de referência do orçamento; gastar além dela rende cada vez menos.
 const { check } = require('./compatibility');
+const { num } = require('../utils/validate');
 
-const PC = [['cpu', 9], ['gpu', 10], ['motherboard', 4], ['ram', 5], ['ssd', 4], ['psu', 3], ['case', 2], ['monitor', 5]];
-const SIM = [['base-dd,base-belt-gear', 9], ['wheel', 6], ['pedals,pedals-loadcell', 8], ['cockpit', 6]];
-// Importância relativa (não são percentuais do orçamento).
+const LEVELS = ['basico', 'intermediario', 'avancado', 'entusiasta', 'profissional'];
+const levelOf = (v) => LEVELS.indexOf(String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase());
+// Itens que o simulador apenas recomenda: entram só se couberem no orçamento.
+const extrasFor = (modality, cockpit) => [
+  ...(['rally', 'drift', 'stock'].includes(modality) ? [['shifter', 3]] : []),
+  ...(['rally', 'drift'].includes(modality) ? [['handbrake', 2]] : []),
+  ...(cockpit === 'modular' ? [['seat', 3], ['mount', 2]] : [])];
+
+// [categorias, fatia de referência dentro do grupo]
+const PC = [['cpu', 20], ['gpu', 36], ['motherboard', 11], ['ram', 8], ['ssd', 7], ['psu', 7], ['case', 5], ['monitor', 14]];
+const SIM = [['base-dd,base-belt-gear', 32], ['wheel', 13], ['pedals,pedals-loadcell', 22], ['cockpit', 18]];
+// Multiplicadores de cada estratégia.
 const BOOST = {
-  desempenho: { gpu: 2, cpu: 1.7 },
-  simulacao: { sim: 2, monitor: 1.5 }
+  desempenho: { gpu: 1.5, cpu: 1.3 },
+  simulacao: { sim: 1.6, monitor: 1.3 }
 };
 const NOTES = {
-  auto: 'Automático: cada troca é escolhida pelo maior ganho ponderado por real gasto.',
-  desempenho: 'Desempenho: processador e placa de vídeo pesam mais.',
-  equilibrio: 'Equilíbrio: favorece o lado (PC ou simulador) que recebeu menos dinheiro.',
-  simulacao: 'Simulação: equipamentos do simulador e monitor pesam mais.'
+  auto: 'Automático: o orçamento é dividido pela importância de cada peça (placa de vídeo e processador primeiro no PC; base e pedais no simulador).',
+  desempenho: 'Desempenho: processador e placa de vídeo recebem uma fatia maior.',
+  equilibrio: 'Equilíbrio: PC e simulador recebem fatias iguais do orçamento.',
+  simulacao: 'Simulação: equipamentos do simulador e monitor recebem uma fatia maior.'
 };
 
 function slotsFor(type, cockpit) {
@@ -351,13 +419,13 @@ function slotsFor(type, cockpit) {
   const add = (grp, list) => list.forEach(([cats, weight]) => slots.push({ grp, cats: cats.split(','), weight }));
   if (type !== 'sim') add('pc', PC);
   if (type !== 'pc') add('sim', SIM.filter(([c]) => c !== 'cockpit' || cockpit !== 'personalizado'));
-  if (type === 'sim') add('sim', [['ultrawide,triple,vr', 5]]);
+  if (type === 'sim') add('sim', [['ultrawide,triple,vr', 16]]);
   return slots;
 }
 
 // Mesmas regras do configurador. Itens repetidos na categoria também são conferidos.
 function violations(kept, picks) {
-  const list = [...kept, ...picks.filter(Boolean)];
+  const list = [...kept, ...picks.filter((p) => p && !p.none)];
   const parts = Object.fromEntries(list.map((c) => [c.category, c.specs]));
   const results = check(parts);
   for (const c of list) {
@@ -368,15 +436,141 @@ function violations(kept, picks) {
 const incompatible = (results) => results.filter((r) => r.status === 'incompativel');
 const compatible = (kept, picks) => !incompatible(violations(kept, picks)).length;
 const messages = (results) => [...new Set(results.map((r) => `${r.rule}: ${r.message}`))];
-const isSim = (category) => SIM.some(([cats]) => cats.split(',').includes(category)) ||
-  ['ultrawide', 'triple', 'vr', 'shifter', 'handbrake', 'seat', 'mount', 'motion', 'sim-accessory'].includes(category);
 const priced = (products, cats) => products
   .filter((p) => cats.includes(p.category) && p.offers.length && p.type !== 'referencia')
   .map((p) => ({ productId: p.id, name: p.name, category: p.category, specs: p.specs, priceCents: p.offers[0].priceCents }))
   .sort((a, b) => a.priceCents - b.priceCents);
 
+const scoreOf = (o) => { const n = num(o.specs.score); return n > 0 && n <= 100 ? n : 0; };
+
+// Valor de cada opção, de 0 a ~1,3. Com "score" (2 ou mais na categoria), vale o desempenho; quem não tem
+// nota recebe uma estimada pelo preço. Sem notas, o preço é comparado à fatia da categoria: até ela
+// o ganho é alto, acima dela é pequeno (um gabinete caro não passa na frente de uma placa de vídeo).
+function rate(options, target) {
+  const scored = options.filter((o) => scoreOf(o)).sort((a, b) => a.priceCents - b.priceCents);
+  if (scored.length < 2) {
+    for (const o of options) {
+      const x = o.priceCents / Math.max(target, 1);
+      o.utility = x <= 1 ? Math.sqrt(x) : 1 + 0.15 * Math.min(Math.sqrt(x - 1), 2);
+    }
+    return false;
+  }
+  const estimate = (price) => {
+    const high = scored.findIndex((o) => o.priceCents >= price);
+    if (high === 0) return scoreOf(scored[0]) * price / Math.max(scored[0].priceCents, 1);
+    if (high < 0) return scoreOf(scored[scored.length - 1]);
+    const a = scored[high - 1], b = scored[high];
+    return scoreOf(a) + (scoreOf(b) - scoreOf(a)) * (price - a.priceCents) / Math.max(b.priceCents - a.priceCents, 1);
+  };
+  for (const o of options) o.utility = Math.sqrt((scoreOf(o) || estimate(o.priceCents)) / 100) * 1.15;
+  return true;
+}
+
+// Processador e placa de vídeo muito desiguais (mais de 25 pontos) perdem valor.
+function bottleneck(kept, picks) {
+  const list = [...kept, ...picks.filter(Boolean)];
+  const a = list.find((c) => c.category === 'cpu'), b = list.find((c) => c.category === 'gpu');
+  if (!a || !b || !scoreOf(a) || !scoreOf(b)) return 0;
+  return Math.max(0, Math.abs(scoreOf(a) - scoreOf(b)) - 25) / 100 * 0.4;
+}
+
+// Maior valor dentro do limite: trocas simples e em par (ex.: processador + placa-mãe) e depois
+// busca com poda. Devolve se a busca foi completa (resultado comprovadamente o melhor).
+function optimize(slots, kept, start, limit) {
+  // Entre valores iguais, prefere menos dados faltando e menor preço.
+  const worth = (picks) => {
+    const found = violations(kept, picks);
+    if (incompatible(found).length) return -Infinity;
+    return picks.reduce((s, p, i) => s + slots[i].weight * p.utility, 0) - bottleneck(kept, picks) -
+      0.002 * found.filter((r) => r.status === 'nao_verificada').length;
+  };
+  const costOf = (picks) => picks.reduce((s, p) => s + p.priceCents, 0);
+  let best = start.slice(), bestValue = worth(best), bestCost = costOf(best), checks = 0;
+  const consider = (picks) => {
+    const cost = costOf(picks);
+    if (cost > limit || checks > 120000) return false;
+    checks++;
+    const value = worth(picks);
+    if (value > bestValue + 1e-9 || (value > bestValue - 1e-9 && cost < bestCost)) {
+      best = picks.slice(); bestValue = value; bestCost = cost;
+      return true;
+    }
+    return false;
+  };
+  const gain = (i, o) => slots[i].weight * (o.utility - best[i].utility);
+  for (let improved = true; improved;) {
+    improved = false;
+    for (let i = 0; i < slots.length; i++) {
+      for (const o of slots[i].options) {
+        const next = best.slice(); next[i] = o;
+        if (consider(next)) improved = true;
+      }
+    }
+    if (improved) continue;
+    for (let i = 0; i < slots.length && !improved; i++) {
+      for (let j = i + 1; j < slots.length && !improved; j++) {
+        for (const a of slots[i].options) {
+          for (const b of slots[j].options) {
+            if (gain(i, a) + gain(j, b) <= 0) continue;
+            const next = best.slice(); next[i] = a; next[j] = b;
+            if (consider(next)) improved = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Limite superior: cada troca da fronteira custo x valor, da mais rentável à menos.
+  const order = slots.map((_, i) => i).sort((a, b) => slots[b].weight - slots[a].weight);
+  const steps = [], floor = [], base = [];
+  order.forEach((i, depth) => {
+    const points = slots[i].options.map((o) => [o.priceCents, slots[i].weight * o.utility])
+      .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const hull = [points[0]];
+    for (const p of points.slice(1)) {
+      if (p[1] <= hull[hull.length - 1][1]) continue;
+      while (hull.length > 1) {
+        const [x1, y1] = hull[hull.length - 2], [x2, y2] = hull[hull.length - 1];
+        if ((y2 - y1) * (p[0] - x1) <= (p[1] - y1) * (x2 - x1)) hull.pop(); else break;
+      }
+      hull.push(p);
+    }
+    floor[depth] = hull[0][0];
+    base[depth] = hull[0][1];
+    for (let k = 1; k < hull.length; k++) steps.push({ depth, cost: hull[k][0] - hull[k - 1][0], value: hull[k][1] - hull[k - 1][1] });
+  });
+  steps.sort((a, b) => b.value / Math.max(b.cost, 1) - a.value / Math.max(a.cost, 1));
+  const bound = (depth, left) => {
+    let value = 0;
+    for (let d = depth; d < order.length; d++) { left -= floor[d]; value += base[d]; }
+    if (left < 0) return -Infinity;
+    for (const step of steps) {
+      if (step.depth < depth) continue;
+      if (step.cost > left) return value + step.value * left / step.cost;
+      left -= step.cost; value += step.value;
+    }
+    return value;
+  };
+  const picks = new Array(slots.length);
+  let nodes = 0, complete = true;
+  const walk = (depth, cost, value) => {
+    if (depth === order.length) { consider(picks); return; }
+    const i = order[depth];
+    for (const option of slots[i].ranked) {
+      if (++nodes > 60000 || checks > 120000) { complete = false; return; }
+      const total = cost + option.priceCents, sum = value + slots[i].weight * option.utility;
+      if (total > limit || sum + bound(depth + 1, limit - total) <= bestValue + 1e-9) continue;
+      picks[i] = option;
+      if (compatible(kept, picks)) walk(depth + 1, total, sum);
+      picks[i] = undefined;
+    }
+  };
+  walk(0, 0, 0);
+  return { picks: best, complete };
+}
+
 // current: peças do projeto. Só as com keep === false podem ser substituídas.
-function recommend(products, { type, cockpit, strategy = 'auto', budgetCents, current = [] }) {
+function recommend(products, { type, cockpit, modality, level, strategy = 'auto', budgetCents, current = [] }) {
   const all = slotsFor(type, cockpit);
   const kept = current.filter((c) => c.keep !== false);
   // Peça desmarcada que não terá substituta continua no projeto, então também vale como mantida.
@@ -387,7 +581,9 @@ function recommend(products, { type, cockpit, strategy = 'auto', budgetCents, cu
     kept.push(...stay);
   }
 
-  const missing = [], blocked = [], slots = [];
+  const extras = type === 'pc' ? [] : extrasFor(modality, cockpit)
+    .filter(([c]) => !current.some((i) => i.category === c));
+  const missing = [], blocked = [], slots = [], above = [];
   const fail = (message) => ({ ok: false, missing, message });
   const conflicts = incompatible(violations(kept, []));
   if (conflicts.length) {
@@ -397,14 +593,21 @@ function recommend(products, { type, cockpit, strategy = 'auto', budgetCents, cu
     if (kept.some((k) => slot.cats.includes(k.category))) continue;
     const options = priced(products, slot.cats);
     if (!options.length) { missing.push(slot.cats.join(' ou ')); continue; }
-    // Qualidade: nota cadastrada (specs.score, 0 a 100); sem ela, a posição no preço.
-    options.forEach((o, i) => {
-      const score = Number(o.specs.score);
-      o.quality = score > 0 ? Math.min(score, 100) / 100 : (i + 1) / options.length;
-    });
-    const fitting = options.filter((o) => compatible(kept, [o]));
+    let fitting = options.filter((o) => compatible(kept, [o]));
     if (!fitting.length) blocked.push(slot.cats.join(' ou '));
+    // Nível do simulador é um teto; se nada couber nele, considera os de cima e avisa.
+    const max = levelOf(level);
+    if (slot.grp === 'sim' && max >= 0 && fitting.length) {
+      const within = fitting.filter((o) => levelOf(o.specs.level) <= max);
+      if (within.length) fitting = within; else above.push(slot.cats.join(' ou '));
+    }
     slots.push({ ...slot, options: fitting });
+  }
+  for (const [category, weight] of extras) {
+    const options = priced(products, [category]).filter((o) => compatible(kept, [o]));
+    if (!options.length) continue;
+    const none = { none: true, category: '', specs: {}, priceCents: 0, utility: 0 };
+    slots.push({ grp: 'sim', cats: [category], weight, options: [none, ...options] });
   }
   if (blocked.length) return fail(`Não há opção compatível com as peças mantidas para: ${blocked.join(', ')}.`);
 
@@ -426,39 +629,37 @@ function recommend(products, { type, cockpit, strategy = 'auto', budgetCents, cu
       : 'Não há combinação compatível com os produtos cadastrados e as peças mantidas.');
   }
 
-  const picks = cheapest;
   const keptCents = kept.reduce((s, k) => s + k.priceCents, 0);
-  const total = () => keptCents + picks.reduce((s, p) => s + p.priceCents, 0);
-  const spent = (grp) => picks.reduce((s, p, i) => s + (slots[i].grp === grp ? p.priceCents : 0), 0);
-  const keptIn = (grp) => kept.reduce((s, k) => s + (isSim(k.category) === (grp === 'sim') ? k.priceCents : 0), 0);
-  const invested = (grp) => spent(grp) + keptIn(grp);
-  const minimumCents = total();
 
-  for (;;) {
-    let best = null;
-    slots.forEach((slot, i) => {
-      let weight = slot.weight * (BOOST[strategy]?.[slot.cats[0]] ?? BOOST[strategy]?.[slot.grp] ?? 1);
-      if (strategy === 'equilibrio' && invested(slot.grp) <= invested(slot.grp === 'pc' ? 'sim' : 'pc')) weight *= 2;
-      for (const option of slot.options) {
-        const gain = (option.quality - picks[i].quality) * weight;
-        const extra = option.priceCents - picks[i].priceCents;
-        if (gain <= 0 || total() + extra > budgetCents) continue;
-        const next = picks.slice();
-        next[i] = option;
-        const ratio = gain / Math.max(extra, 1);
-        if ((!best || ratio > best.ratio) && compatible(kept, next)) best = { i, option, ratio };
-      }
-    });
-    if (!best) break;
-    picks[best.i] = best.option;
+  // Fatia de cada categoria: PC e simulador dividem o orçamento (60/40, ou 50/50 em Equilíbrio).
+  const boost = (slot) => BOOST[strategy]?.[slot.cats[0]] ?? BOOST[strategy]?.[slot.grp] ?? 1;
+  const extraWeight = { shifter: 7, handbrake: 4, seat: 7, mount: 4 };
+  const groups = type === 'ambos' ? (strategy === 'equilibrio' ? { pc: 0.5, sim: 0.5 } : { pc: 0.6, sim: 0.4 }) : { pc: 1, sim: 1 };
+  if (type === 'ambos' && strategy === 'simulacao') Object.assign(groups, { pc: 0.5, sim: 0.5 });
+  const sumOf = (grp) => all.filter((s) => s.grp === grp).reduce((s, slot) => s + slot.weight * boost(slot), 0);
+  const byPrice = [];
+  for (const slot of slots) {
+    const extra = slot.options[0].none;
+    const share = groups[slot.grp] * (extra ? extraWeight[slot.cats[0]] : slot.weight) * boost(slot) / sumOf(slot.grp);
+    slot.weight = share;
+    const options = slot.options.filter((o) => !o.none);
+    if (!rate(options, share * budgetCents) && options.length > 1) byPrice.push(slot.cats.join(' ou '));
+    slot.ranked = slot.options.slice().sort((a, b) => b.utility - a.utility || a.priceCents - b.priceCents);
   }
 
+  const minimumCents = keptCents + cheapest.reduce((s, p) => s + p.priceCents, 0);
+  const { picks, complete } = minimumCents <= budgetCents
+    ? optimize(slots, kept, cheapest, budgetCents - keptCents)
+    : { picks: cheapest, complete: true };
+  const total = () => keptCents + picks.reduce((s, p) => s + p.priceCents, 0);
+  const spent = (grp) => picks.reduce((s, p, i) => s + (slots[i].grp === grp ? p.priceCents : 0), 0);
+
   return {
-    ok: true, missing, note: NOTES[strategy], minimumCents, totalCents: total(), reservedCents: keptCents,
+    ok: true, missing, above, byPrice, complete, note: NOTES[strategy], minimumCents, totalCents: total(), reservedCents: keptCents,
     shortfallCents: Math.max(0, total() - budgetCents),
     pcCents: spent('pc'), simCents: spent('sim'),
-    items: picks.map(({ productId, name, category, priceCents }) => ({ productId, name, category, priceCents })),
-    replaces: slots.flatMap((s) => s.cats),
+    items: picks.filter((p) => !p.none).map(({ productId, name, category, priceCents }) => ({ productId, name, category, priceCents })),
+    replaces: slots.filter((_, i) => !picks[i].none).flatMap((s) => s.cats),
     keptCount: kept.length, unpriced: kept.filter((k) => !k.priceCents).length,
     unverified: messages(violations(kept, picks).filter((r) => r.status === 'nao_verificada'))
   };
@@ -469,8 +670,10 @@ module.exports = { recommend };
 },
 "backend/services/performance.js": function (module, exports, require, process, __dirname) {
 // Só usa dados cadastrados: specs.score (0 a 100) e specs como "fps_Jogo_1080p" na placa de vídeo.
+const { num } = require('../utils/validate');
+const score = (v) => { const n = num(v); return n > 0 && n <= 100 ? n : 0; };
 function performance(cpu, gpu) {
-  const a = Number(cpu?.score), b = Number(gpu?.score);
+  const a = score(cpu?.score), b = score(gpu?.score);
   const lines = [];
   if (a > 0 && b > 0) {
     lines.push(`Pontuação estimada: ${Math.round(a * 0.4 + b * 0.6)}/100 (40% processador, 60% placa de vídeo).`);
@@ -521,6 +724,9 @@ router.get('/offers', (req, res) =>
   res.json(c.listProducts().flatMap((p) => p.offers)));
 router.get('/offers/:productId', (req, res) => res.json(c.getProduct(req.params.productId).offers));
 router.post('/offers', (req, res) => res.status(201).json(c.createOffer(req.body)));
+
+router.delete('/offers/:id', (req, res) => { c.deleteOffer(req.params.id); res.status(204).end(); });
+router.get('/history/:productId', (req, res) => res.json(c.priceHistory(req.params.productId)));
 
 router.get('/products/export', (req, res) => res.json({ version: 1, products: c.listProducts() }));
 router.post('/products/import', (req, res) => res.json(c.importProducts(req.body?.products)));
@@ -577,6 +783,23 @@ router.post('/recommend', (req, res) => {
   });
   const result = recommend(products, { ...b, current });
   if (result.ok) result.unverified.push(...unknown);
+  res.json(result);
+});
+
+// Marca, antes de escolher, quais produtos entrariam em conflito com o que já está montado.
+router.post('/options', (req, res) => {
+  const items = req.body?.items;
+  if (!Array.isArray(items) || items.length > 100) v.fail('Envie "items" como lista.');
+  const products = listProducts();
+  const chosen = items.map((i) => products.find((p) => p.id === i?.productId && p.name === i.name)).filter(Boolean);
+  const bad = (parts) => check(parts).filter((r) => r.status === 'incompativel').map((r) => `${r.rule}: ${r.message}`);
+  const result = {};
+  for (const product of products) {
+    const others = Object.fromEntries(chosen.filter((p) => p.category !== product.category).map((p) => [p.category, p.specs]));
+    const before = bad(others);
+    const found = bad({ ...others, [product.category]: product.specs }).filter((m) => !before.includes(m));
+    if (found.length) result[product.id] = found.join(' ');
+  }
   res.json(result);
 });
 

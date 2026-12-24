@@ -28,8 +28,10 @@ async function initCatalog() {
     const current = ++request;
     try {
       const params = new URLSearchParams({ q: q.value, category: category.value, sort: sort.value });
-      const products = await api('/products?' + params);
+      let products = await api('/products?' + params);
       if (current !== request) return; // chegou uma busca mais nova
+      if ($('priced').checked) products = products.filter((p) => p.offers.length);
+      $('count').textContent = `${products.length} produto(s). ${products.filter((p) => !p.offers.length).length} sem preço.`;
       list.replaceChildren(...products.map((p) => {
         const info = element('div', '');
         const offer = p.offers[0];
@@ -37,7 +39,11 @@ async function initCatalog() {
         info.append(element('strong', p.name),
           element('div', `${names[p.category] || p.category}. ${kind}.`, 'muted'));
         const price = element('div', offer ? money(offer.priceCents) : 'Sem preço', offer ? 'price' : 'muted');
-        if (offer) price.append(element('div', `${offer.store}, ${new Date(offer.updatedAt).toLocaleDateString('pt-BR')}`, 'muted'));
+        if (offer) {
+          const more = p.offers.length > 1 ? `, +${p.offers.length - 1} oferta(s)` : '';
+          price.append(element('div', `${offer.store}, ${new Date(offer.updatedAt).toLocaleDateString('pt-BR')}${more}`, 'muted'));
+          if (offer.freightCents !== null) price.append(element('div', `frete ${money(offer.freightCents)}`, 'muted'));
+        }
         const item = element('li', '');
         const actions = element('div', '', 'actions');
         actions.append(button('Editar', () => edit(p.id)), button('Excluir', async () => {
@@ -58,10 +64,18 @@ async function initCatalog() {
     const lines = [];
     for (const file of files.files) {
       try {
-        if (file.size > 1024 * 1024) throw new Error('maior que 1 MB.');
-        let body;
-        try { body = JSON.stringify(JSON.parse(await file.text())); } catch { throw new Error('JSON inválido.'); }
-        const r = await api('/products/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        if (file.size > 5 * 1024 * 1024) throw new Error('maior que 5 MB.');
+        let data;
+        try { data = JSON.parse(await file.text()); } catch { throw new Error('JSON inválido.'); }
+        const all = data?.products;
+        const r = { imported: 0, duplicates: [], errors: [] };
+        // Lotes de 500: exportações grandes voltam inteiras.
+        for (let start = 0; start === 0 || start < (all?.length ?? 0); start += 500) {
+          const part = await postJson('/products/import', { products: Array.isArray(all) ? all.slice(start, start + 500) : all });
+          r.imported += part.imported;
+          r.duplicates.push(...part.duplicates);
+          r.errors.push(...part.errors.map((e) => ({ ...e, item: e.item + start })));
+        }
         lines.push(`${file.name}: ${r.imported} importados, ${r.duplicates.length} duplicados, ${r.errors.length} com erro.`);
         for (const e of r.errors) lines.push(`Item ${e.item}: ${e.message}`);
       } catch (error) {
@@ -73,12 +87,16 @@ async function initCatalog() {
     load();
   });
 
-  for (const el of [q, category, sort]) el.addEventListener('input', load);
+  for (const el of [q, category, sort, $('priced')]) el.addEventListener('input', load);
   try {
+    const groups = { pc: element('optgroup', ''), sim: element('optgroup', '') };
+    groups.pc.label = 'PC';
+    groups.sim.label = 'Simulador';
     for (const c of await api('/categories')) {
       names[c.id] = c.name;
-      category.append(new Option(c.name, c.id));
+      groups[c.grp].append(new Option(c.name, c.id));
     }
+    category.append(groups.pc, groups.sim);
   } catch { /* load() mostra o erro */ }
   load();
 }

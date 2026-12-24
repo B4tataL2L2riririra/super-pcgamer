@@ -15,6 +15,9 @@ router.get('/offers', (req, res) =>
 router.get('/offers/:productId', (req, res) => res.json(c.getProduct(req.params.productId).offers));
 router.post('/offers', (req, res) => res.status(201).json(c.createOffer(req.body)));
 
+router.delete('/offers/:id', (req, res) => { c.deleteOffer(req.params.id); res.status(204).end(); });
+router.get('/history/:productId', (req, res) => res.json(c.priceHistory(req.params.productId)));
+
 router.get('/products/export', (req, res) => res.json({ version: 1, products: c.listProducts() }));
 router.post('/products/import', (req, res) => res.json(c.importProducts(req.body?.products)));
 
