@@ -46,7 +46,7 @@ async function initCatalog() {
         }
         const item = element('li', '');
         const actions = element('div', '', 'actions');
-        actions.append(button('Editar', () => edit(p.id)), button('Excluir', async () => {
+        actions.append(button('Pesquisar nas lojas', () => searchStores(p)), button('Editar', () => edit(p.id)), button('Excluir', async () => {
           if (!confirm(`Excluir "${p.name}" do catálogo?`)) return;
           try { await api('/products/' + p.id, { method: 'DELETE' }); load(); }
           catch (error) { report.textContent = error.message; }
@@ -67,7 +67,7 @@ async function initCatalog() {
         if (file.size > 5 * 1024 * 1024) throw new Error('maior que 5 MB.');
         let data;
         try { data = JSON.parse(await file.text()); } catch { throw new Error('JSON inválido.'); }
-        const all = data?.products;
+        const all = Array.isArray(data) ? data : data?.products ?? data?.produtos;
         const r = { imported: 0, duplicates: [], errors: [] };
         // Lotes de 500: exportações grandes voltam inteiras.
         for (let start = 0; start === 0 || start < (all?.length ?? 0); start += 500) {

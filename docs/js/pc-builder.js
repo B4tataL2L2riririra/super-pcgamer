@@ -133,6 +133,7 @@ async function initBuilder(grp, field, extra) {
       const row = element('div', '', 'slot');
       row.dataset.category = c.id; // só visual: escolhe o ícone
       row.append(label);
+      if (match) row.append(button('Pesquisar nas lojas', () => searchStores(match)));
       if (item) {
         const price = document.createElement('input');
         Object.assign(price, { type: 'number', min: 0, step: 0.01, value: item.priceCents / 100 });

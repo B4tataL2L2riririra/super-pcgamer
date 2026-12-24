@@ -1,6 +1,6 @@
 // ARQUIVO GERADO por scripts/build-static.js. Não edite.
-window.PCSR_SCHEMA = "CREATE TABLE IF NOT EXISTS categories (\n  id TEXT PRIMARY KEY, name TEXT NOT NULL, grp TEXT NOT NULL CHECK (grp IN ('pc','sim')));\nCREATE TABLE IF NOT EXISTS stores (\n  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE);\nCREATE TABLE IF NOT EXISTS products (\n  id INTEGER PRIMARY KEY, name TEXT NOT NULL, brand TEXT NOT NULL DEFAULT '',\n  model TEXT NOT NULL DEFAULT '', category_id TEXT NOT NULL REFERENCES categories(id),\n  description TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',\n  type TEXT NOT NULL CHECK (type IN ('real','referencia','personalizado')),\n  dedupe_key TEXT NOT NULL UNIQUE, updated_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS product_specs (\n  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (product_id, key));\nCREATE TABLE IF NOT EXISTS offers (\n  id INTEGER PRIMARY KEY,\n  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  store_id INTEGER NOT NULL REFERENCES stores(id),\n  price_cents INTEGER NOT NULL CHECK (price_cents >= 0),\n  freight_cents INTEGER CHECK (freight_cents >= 0),\n  url TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,\n  UNIQUE (product_id, store_id));\nCREATE TABLE IF NOT EXISTS price_history (\n  id INTEGER PRIMARY KEY,\n  offer_id INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,\n  price_cents INTEGER NOT NULL, freight_cents INTEGER, recorded_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS compatibility_rules (\n  id TEXT PRIMARY KEY, description TEXT NOT NULL, definition TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS update_logs (\n  id INTEGER PRIMARY KEY, action TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);\nPRAGMA user_version = 1;\n";
-window.PCSR_DATA = {"data/categories.json":[{"id":"cpu","name":"Processador","grp":"pc"},{"id":"motherboard","name":"Placa-mãe","grp":"pc"},{"id":"gpu","name":"Placa de vídeo","grp":"pc"},{"id":"ram","name":"Memória RAM","grp":"pc"},{"id":"ssd","name":"SSD","grp":"pc"},{"id":"storage","name":"Armazenamento adicional","grp":"pc"},{"id":"psu","name":"Fonte","grp":"pc"},{"id":"case","name":"Gabinete","grp":"pc"},{"id":"cooler","name":"Cooler","grp":"pc"},{"id":"fan","name":"Ventoinhas","grp":"pc"},{"id":"monitor","name":"Monitor","grp":"pc"},{"id":"keyboard","name":"Teclado","grp":"pc"},{"id":"mouse","name":"Mouse","grp":"pc"},{"id":"headset","name":"Headset","grp":"pc"},{"id":"peripheral","name":"Outros periféricos","grp":"pc"},{"id":"wheel","name":"Volante","grp":"sim"},{"id":"base-dd","name":"Base Direct Drive","grp":"sim"},{"id":"base-belt-gear","name":"Base por correia ou engrenagem","grp":"sim"},{"id":"pedals","name":"Pedais","grp":"sim"},{"id":"pedals-loadcell","name":"Pedais com Load Cell","grp":"sim"},{"id":"shifter","name":"Câmbio","grp":"sim"},{"id":"handbrake","name":"Freio de mão","grp":"sim"},{"id":"cockpit","name":"Cockpit","grp":"sim"},{"id":"seat","name":"Banco","grp":"sim"},{"id":"mount","name":"Suportes","grp":"sim"},{"id":"ultrawide","name":"Ultrawide","grp":"sim"},{"id":"triple","name":"Triple Screen","grp":"sim"},{"id":"vr","name":"VR","grp":"sim"},{"id":"motion","name":"Sistema de movimento","grp":"sim"},{"id":"sim-accessory","name":"Acessórios","grp":"sim"}],"data/products.json":{"products":[{"name":"Processador de referência AM5","category":"cpu","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"socket":"AM5","tdp_w":65}},{"name":"Placa-mãe de referência B650","category":"motherboard","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"socket":"AM5","memory_type":"DDR5","form_factor":"mATX","m2_slots":2,"sata_ports":4}},{"name":"Memória de referência 32 GB","category":"ram","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"memory_type":"DDR5","capacity_gb":32}},{"name":"Base DD de referência 8 Nm","category":"base-dd","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"torque_nm":8,"quick_release":"A","level":"Intermediário"}},{"name":"Placa de vídeo de referência 300 mm","category":"gpu","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"length_mm":300,"recommended_psu_w":650,"pcie_8pin":2,"pcie_16pin":0}},{"name":"Fonte de referência 550 W","category":"psu","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"watts":550,"pcie_8pin":2,"pcie_16pin":0}},{"name":"Fonte de referência 750 W","category":"psu","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"watts":750,"pcie_8pin":4,"pcie_16pin":0}},{"name":"Gabinete de referência mATX","category":"case","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"form_factors":"mATX,ITX","max_gpu_mm":330,"max_cooler_mm":160}},{"name":"Cooler de referência a ar","category":"cooler","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"sockets":"AM4,AM5","height_mm":155}},{"name":"SSD de referência M.2 1 TB","category":"ssd","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"interface":"M.2","capacity_gb":1000}},{"name":"Volante de referência encaixe A","category":"wheel","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"quick_release":"A"}},{"name":"Pedais de referência com Load Cell","category":"pedals-loadcell","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"level":"Intermediário"}},{"name":"Cockpit de referência até 12 Nm","category":"cockpit","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{"max_torque_nm":12}},{"name":"Câmbio de referência","category":"shifter","type":"referencia","description":"Exemplo de referência, não é uma oferta.","specs":{}}]},"package.json":{"version":"0.2.0"}};
+window.PCSR_SCHEMA = "CREATE TABLE IF NOT EXISTS categories (\n  id TEXT PRIMARY KEY, name TEXT NOT NULL, grp TEXT NOT NULL CHECK (grp IN ('pc','sim')));\nCREATE TABLE IF NOT EXISTS stores (\n  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE);\nCREATE TABLE IF NOT EXISTS products (\n  id INTEGER PRIMARY KEY, name TEXT NOT NULL, brand TEXT NOT NULL DEFAULT '',\n  model TEXT NOT NULL DEFAULT '', category_id TEXT NOT NULL REFERENCES categories(id),\n  description TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',\n  type TEXT NOT NULL CHECK (type IN ('real','referencia','personalizado')),\n  dedupe_key TEXT NOT NULL UNIQUE, updated_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS product_specs (\n  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (product_id, key));\nCREATE TABLE IF NOT EXISTS offers (\n  id INTEGER PRIMARY KEY,\n  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  store_id INTEGER NOT NULL REFERENCES stores(id),\n  price_cents INTEGER NOT NULL CHECK (price_cents >= 0),\n  freight_cents INTEGER CHECK (freight_cents >= 0),\n  url TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,\n  UNIQUE (product_id, store_id));\nCREATE TABLE IF NOT EXISTS price_history (\n  id INTEGER PRIMARY KEY,\n  offer_id INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,\n  price_cents INTEGER NOT NULL, freight_cents INTEGER, recorded_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS compatibility_rules (\n  id TEXT PRIMARY KEY, description TEXT NOT NULL, definition TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS update_logs (\n  id INTEGER PRIMARY KEY, action TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS base_items (\n  key TEXT PRIMARY KEY, product_id INTEGER NOT NULL, source TEXT NOT NULL, snapshot TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);\nPRAGMA user_version = 1;\n";
+window.PCSR_DATA = {"data/categories.json":[{"id":"cpu","name":"Processador","grp":"pc"},{"id":"motherboard","name":"Placa-mãe","grp":"pc"},{"id":"gpu","name":"Placa de vídeo","grp":"pc"},{"id":"ram","name":"Memória RAM","grp":"pc"},{"id":"ssd","name":"SSD","grp":"pc"},{"id":"storage","name":"Armazenamento adicional","grp":"pc"},{"id":"psu","name":"Fonte","grp":"pc"},{"id":"case","name":"Gabinete","grp":"pc"},{"id":"cooler","name":"Cooler","grp":"pc"},{"id":"fan","name":"Ventoinhas","grp":"pc"},{"id":"monitor","name":"Monitor","grp":"pc"},{"id":"keyboard","name":"Teclado","grp":"pc"},{"id":"mouse","name":"Mouse","grp":"pc"},{"id":"headset","name":"Headset","grp":"pc"},{"id":"peripheral","name":"Outros periféricos","grp":"pc"},{"id":"wheel","name":"Volante","grp":"sim"},{"id":"base-dd","name":"Base Direct Drive","grp":"sim"},{"id":"base-belt-gear","name":"Base por correia ou engrenagem","grp":"sim"},{"id":"pedals","name":"Pedais","grp":"sim"},{"id":"pedals-loadcell","name":"Pedais com Load Cell","grp":"sim"},{"id":"shifter","name":"Câmbio","grp":"sim"},{"id":"handbrake","name":"Freio de mão","grp":"sim"},{"id":"cockpit","name":"Cockpit","grp":"sim"},{"id":"seat","name":"Banco","grp":"sim"},{"id":"mount","name":"Suportes","grp":"sim"},{"id":"ultrawide","name":"Ultrawide","grp":"sim"},{"id":"triple","name":"Triple Screen","grp":"sim"},{"id":"vr","name":"VR","grp":"sim"},{"id":"motion","name":"Sistema de movimento","grp":"sim"},{"id":"sim-accessory","name":"Acessórios","grp":"sim"}],"data/catalogo.json":{"version":1,"products":[{"id":"cpu-100-100000927box","name":"AMD Ryzen 5 5600","brand":"AMD","model":"100-100000927BOX","category":"cpu","description":"Processador desktop Zen 3 de 6 núcleos e 12 threads.","image":"","specs":{"socket":"AM4","cores":6,"threads":12,"base_clock_ghz":3.5,"boost_clock_ghz":4.4,"tdp_w":65},"type":"real"},{"id":"motherboard-b550m-ds3h-rev.-1.5","name":"Gigabyte B550M DS3H","brand":"Gigabyte","model":"B550M DS3H (Rev. 1.5)","category":"motherboard","description":"Placa-mãe mATX com chipset AMD B550 e memória DDR4.","image":"","specs":{"socket":"AM4","chipset":"B550","form_factor":"mATX","memory_type":"DDR4","memory_slots":4,"max_memory_gb":128,"m2_slots":2},"type":"real"},{"id":"gpu-11324-01-20g","name":"Sapphire Pulse Radeon RX 7600 8GB","brand":"Sapphire","model":"11324-01-20G","category":"gpu","description":"Placa de vídeo Radeon RX 7600 com 8 GB GDDR6.","image":"","specs":{"vram_gb":8,"memory_type":"GDDR6","length_mm":240,"pcie_8pin":1,"pcie_16pin":0,"recommended_psu_w":550,"board_power_w":185},"type":"real"},{"id":"ram-kf432c16bbk2-16","name":"Kingston FURY Beast 16GB (2x8GB) DDR4 3200 CL16","brand":"Kingston","model":"KF432C16BBK2/16","category":"ram","description":"Kit de memória DDR4 com dois módulos de 8 GB, perfil XMP.","image":"","specs":{"capacity_gb":16,"modules":2,"module_capacity_gb":8,"memory_type":"DDR4","speed_mhz":3200,"cas_latency":16,"voltage_v":1.35},"type":"real"},{"id":"psu-mag-a650bn","name":"MSI MAG A650BN 650W 80 Plus Bronze","brand":"MSI","model":"MAG A650BN","category":"psu","description":"Fonte ATX de 650 W com certificação 80 Plus Bronze.","image":"","specs":{"watts":650,"efficiency":"80 Plus Bronze","form_factor":"ATX","pcie_8pin":2,"pcie_16pin":0,"sata_connectors":5},"type":"real"},{"id":"ssd-snv2s-1000g","name":"Kingston NV2 1TB NVMe PCIe 4.0","brand":"Kingston","model":"SNV2S/1000G","category":"ssd","description":"SSD M.2 2280 NVMe PCIe 4.0 x4 de 1 TB.","image":"","specs":{"capacity_gb":1000,"interface":"M.2 2280","protocol":"NVMe","pcie_generation":4,"pcie_lanes":4,"read_mbps":3500,"write_mbps":2100},"type":"real"},{"id":"cooler-deepcool-ak400","name":"DeepCool AK400","brand":"DeepCool","model":"R-AK400-BKNNMN-G-1","category":"cooler","description":"","image":"","specs":{"sockets":"AM4,AM5,LGA1700","height_mm":155},"type":"real"},{"id":"case-corsair-4000d-airflow","name":"Corsair 4000D Airflow (preto)","brand":"Corsair","model":"CC-9011200-WW","category":"case","description":"","image":"","specs":{"form_factors":"ATX,mATX,ITX","max_gpu_mm":360,"max_cooler_mm":170},"type":"real"}]},"data/lojas.json":[{"id":"mercadolivre","nome":"Mercado Livre","busca":"https://lista.mercadolivre.com.br/{q}"},{"id":"amazon","nome":"Amazon","busca":"https://www.amazon.com.br/s?k={q}"},{"id":"kabum","nome":"KaBuM!","busca":"https://www.kabum.com.br/busca/{q}"},{"id":"pichau","nome":"Pichau","busca":"https://www.pichau.com.br/search?q={q}"},{"id":"terabyte","nome":"Terabyte","busca":"https://www.terabyteshop.com.br/busca?str={q}"}],"package.json":{"version":"0.2.0"}};
 window.PCSR_MODULES = {
 "backend/database/db.js": function (module, exports, require, process, __dirname) {
 // SQLite nativo do Node (node:sqlite): nada para compilar.
@@ -39,8 +39,8 @@ module.exports = { seedBase };
 
 if (require.main === module) {
   seedBase();
-  const { importProducts } = require('../services/catalog');
-  console.log(importProducts(require('../../data/products.json').products));
+  const { syncBase } = require('../services/catalog');
+  console.log(syncBase(require('../../data/catalogo.json').products));
 }
 
 },
@@ -199,7 +199,7 @@ function listProducts({ q, category, sort } = {}) {
 function write(input, id) {
   const p = v.product(input);
   if (!db.prepare('SELECT 1 FROM categories WHERE id = ?').get(p.category)) v.fail('category: não existe.');
-  const key = [p.category, p.brand, p.name, p.model].join('|').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
+  const key = dedupeKey(p);
   const same = db.prepare('SELECT id FROM products WHERE dedupe_key = ?').get(key);
   if (same && same.id !== id) throw new v.HttpError(409, `Possível duplicata do produto ${same.id}.`);
   if (id && p.type === 'referencia' && offersOf(id).length) v.fail('type: produto com oferta não pode virar referência.');
@@ -272,6 +272,108 @@ function deleteProduct(id) {
   log('delete', p.name);
 }
 
+// Aceita o formato interno e também o escrito à mão: nome da categoria, campos em português, preço em reais.
+const plainText = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+function reais(value) {
+  if (typeof value === 'string') {
+    let t = value.replace(/R\$|\s/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    value = t === '' ? NaN : Number(t);
+  }
+  if (!Number.isFinite(value) || value < 0) v.fail('preço: valor inválido.');
+  return Math.round(value * 100);
+}
+
+function normalize(item) {
+  if (!v.isObject(item)) return item;
+  const pick = (o, ...keys) => keys.map((k) => o[k]).find((x) => x !== undefined && x !== null && x !== '');
+  const offer = (o) => {
+    if (!v.isObject(o)) return o;
+    const price = pick(o, 'price', 'preco', 'preço'), freight = pick(o, 'freight', 'frete');
+    return { ...o, store: pick(o, 'store', 'loja'),
+      priceCents: o.priceCents ?? (price === undefined ? undefined : reais(price)),
+      freightCents: o.freightCents ?? (freight === undefined ? null : reais(freight)),
+      url: pick(o, 'url', 'link') };
+  };
+  const wanted = plainText(pick(item, 'category', 'categoria'));
+  const category = db.prepare('SELECT id, name FROM categories').all()
+    .find((c) => plainText(c.id) === wanted || plainText(c.name) === wanted);
+  let offers = pick(item, 'offers', 'ofertas') ?? [];
+  if (!Array.isArray(offers)) v.fail('offers: deve ser lista.');
+  if (!offers.length && pick(item, 'price', 'preco', 'preço', 'priceCents') !== undefined) offers = [item];
+  return {
+    name: pick(item, 'name', 'nome'), brand: pick(item, 'brand', 'marca'), model: pick(item, 'model', 'modelo'),
+    category: category?.id ?? pick(item, 'category', 'categoria'),
+    description: pick(item, 'description', 'descricao', 'descrição'),
+    image: pick(item, 'image', 'imagem'), type: ((t) => (t === 'produto' ? 'real' : t))(pick(item, 'type', 'tipo') ?? 'personalizado'),
+    specs: pick(item, 'specs', 'especificacoes', 'especificações'), offers: offers.map(offer)
+  };
+}
+
+const dedupeKey = (p) => [p.category, p.brand, p.name, p.model].join('|').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
+
+// Retrato do que a pessoa pode alterar, para saber se ela mexeu no produto.
+const fingerprint = (p) => JSON.stringify([p.name, p.brand, p.model, p.category, p.description, p.image, p.type,
+  Object.entries(p.specs).sort(([a], [b]) => a.localeCompare(b)),
+  p.offers.map((o) => [o.store.toLowerCase(), o.priceCents, o.freightCents, o.url]).sort()]);
+
+// Aplica o catálogo base sem sobrescrever o que é pessoal. base_items lembra o que já veio da base.
+function syncBase(list) {
+  const result = { added: 0, updated: 0, errors: [], renamed: [], changed: false };
+  for (const item of Array.isArray(list) ? list : []) {
+    try {
+      transaction(() => {
+        const source = JSON.stringify(item);
+        const data = normalize(item);
+        const p = v.product(data);
+        const key = typeof item.id === 'string' && item.id ? 'id:' + item.id : dedupeKey(p);
+        const seen = db.prepare('SELECT * FROM base_items WHERE key = ?').get(key);
+        if (seen && seen.source === source) return;
+        const row = seen
+          ? db.prepare('SELECT * FROM products WHERE id = ?').get(seen.product_id)
+          : db.prepare('SELECT * FROM products WHERE dedupe_key = ?').get(dedupeKey(p));
+        const current = row && full(row);
+        const apply = (id) => {
+          const productId = write(data, id);
+          for (const o of current?.offers ?? []) {
+            if (!data.offers.some((n) => plainText(n.store) === plainText(o.store))) {
+              db.prepare('DELETE FROM offers WHERE id = ?').run(o.id);
+            }
+          }
+          for (const o of data.offers) writeOffer({ ...o, productId });
+          return getProduct(productId);
+        };
+        let snapshot = seen?.snapshot ?? '', productId = seen?.product_id ?? current?.id;
+        if (!seen && !current) {
+          const created = apply();
+          productId = created.id;
+          snapshot = fingerprint(created);
+          result.added++;
+        } else if (seen && current && fingerprint(current) === snapshot) {
+          const next = apply(current.id);
+          snapshot = fingerprint(next);
+          if (next.name !== current.name) result.renamed.push([next.id, current.name, next.name]);
+          result.updated++;
+        } else if (!seen) {
+          // Já existia: adota sem alterar. Só recebe atualizações se for idêntico à base.
+          const same = fingerprint(current) === fingerprint({ ...p,
+            offers: data.offers.map((o) => ({ ...o, url: o.url ?? '' })) });
+          snapshot = same ? fingerprint(current) : '';
+        }
+        db.prepare('INSERT OR REPLACE INTO base_items (key, product_id, source, snapshot) VALUES (?,?,?,?)')
+          .run(key, productId, source, snapshot);
+        result.changed = true;
+      });
+    } catch (error) {
+      if (!error.expose) throw error;
+      result.errors.push(`${item?.name ?? item?.nome ?? 'item'}: ${error.message}`);
+    }
+  }
+  return result;
+}
+
 // Cada item entra inteiro ou não entra. Duplicatas são puladas, nunca sobrescritas.
 function importProducts(list) {
   if (!Array.isArray(list) || list.length > 1000) v.fail('Envie "products" como lista de até 1000 itens.');
@@ -279,15 +381,15 @@ function importProducts(list) {
   list.forEach((item, index) => {
     try {
       transaction(() => {
-        const productId = write(item);
-        const offers = item.offers ?? [];
-        if (!Array.isArray(offers)) v.fail('offers: deve ser lista.');
+        const data = normalize(item);
+        const productId = write(data);
+        const offers = data.offers ?? [];
         for (const offer of offers) writeOffer({ ...offer, productId });
       });
       report.imported++;
     } catch (error) {
       if (!error.expose) throw error;
-      const entry = { item: index + 1, name: String(item?.name ?? ''), message: error.message };
+      const entry = { item: index + 1, name: String(item?.name ?? item?.nome ?? ''), message: error.message };
       (error.status === 409 ? report.duplicates : report.errors).push(entry);
     }
   });
@@ -296,7 +398,7 @@ function importProducts(list) {
 }
 
 module.exports = { listProducts, getProduct, createProduct, updateProduct, deleteProduct,
-  importProducts, saveStore, createOffer, offersOf, deleteOffer, priceHistory };
+  importProducts, syncBase, saveStore, createOffer, offersOf, deleteOffer, priceHistory };
 
 },
 "backend/services/compatibility.js": function (module, exports, require, process, __dirname) {

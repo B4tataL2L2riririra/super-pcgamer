@@ -63,7 +63,7 @@ function listProducts({ q, category, sort } = {}) {
 function write(input, id) {
   const p = v.product(input);
   if (!db.prepare('SELECT 1 FROM categories WHERE id = ?').get(p.category)) v.fail('category: não existe.');
-  const key = [p.category, p.brand, p.name, p.model].join('|').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
+  const key = dedupeKey(p);
   const same = db.prepare('SELECT id FROM products WHERE dedupe_key = ?').get(key);
   if (same && same.id !== id) throw new v.HttpError(409, `Possível duplicata do produto ${same.id}.`);
   if (id && p.type === 'referencia' && offersOf(id).length) v.fail('type: produto com oferta não pode virar referência.');
@@ -136,6 +136,108 @@ function deleteProduct(id) {
   log('delete', p.name);
 }
 
+// Aceita o formato interno e também o escrito à mão: nome da categoria, campos em português, preço em reais.
+const plainText = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+function reais(value) {
+  if (typeof value === 'string') {
+    let t = value.replace(/R\$|\s/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    value = t === '' ? NaN : Number(t);
+  }
+  if (!Number.isFinite(value) || value < 0) v.fail('preço: valor inválido.');
+  return Math.round(value * 100);
+}
+
+function normalize(item) {
+  if (!v.isObject(item)) return item;
+  const pick = (o, ...keys) => keys.map((k) => o[k]).find((x) => x !== undefined && x !== null && x !== '');
+  const offer = (o) => {
+    if (!v.isObject(o)) return o;
+    const price = pick(o, 'price', 'preco', 'preço'), freight = pick(o, 'freight', 'frete');
+    return { ...o, store: pick(o, 'store', 'loja'),
+      priceCents: o.priceCents ?? (price === undefined ? undefined : reais(price)),
+      freightCents: o.freightCents ?? (freight === undefined ? null : reais(freight)),
+      url: pick(o, 'url', 'link') };
+  };
+  const wanted = plainText(pick(item, 'category', 'categoria'));
+  const category = db.prepare('SELECT id, name FROM categories').all()
+    .find((c) => plainText(c.id) === wanted || plainText(c.name) === wanted);
+  let offers = pick(item, 'offers', 'ofertas') ?? [];
+  if (!Array.isArray(offers)) v.fail('offers: deve ser lista.');
+  if (!offers.length && pick(item, 'price', 'preco', 'preço', 'priceCents') !== undefined) offers = [item];
+  return {
+    name: pick(item, 'name', 'nome'), brand: pick(item, 'brand', 'marca'), model: pick(item, 'model', 'modelo'),
+    category: category?.id ?? pick(item, 'category', 'categoria'),
+    description: pick(item, 'description', 'descricao', 'descrição'),
+    image: pick(item, 'image', 'imagem'), type: ((t) => (t === 'produto' ? 'real' : t))(pick(item, 'type', 'tipo') ?? 'personalizado'),
+    specs: pick(item, 'specs', 'especificacoes', 'especificações'), offers: offers.map(offer)
+  };
+}
+
+const dedupeKey = (p) => [p.category, p.brand, p.name, p.model].join('|').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
+
+// Retrato do que a pessoa pode alterar, para saber se ela mexeu no produto.
+const fingerprint = (p) => JSON.stringify([p.name, p.brand, p.model, p.category, p.description, p.image, p.type,
+  Object.entries(p.specs).sort(([a], [b]) => a.localeCompare(b)),
+  p.offers.map((o) => [o.store.toLowerCase(), o.priceCents, o.freightCents, o.url]).sort()]);
+
+// Aplica o catálogo base sem sobrescrever o que é pessoal. base_items lembra o que já veio da base.
+function syncBase(list) {
+  const result = { added: 0, updated: 0, errors: [], renamed: [], changed: false };
+  for (const item of Array.isArray(list) ? list : []) {
+    try {
+      transaction(() => {
+        const source = JSON.stringify(item);
+        const data = normalize(item);
+        const p = v.product(data);
+        const key = typeof item.id === 'string' && item.id ? 'id:' + item.id : dedupeKey(p);
+        const seen = db.prepare('SELECT * FROM base_items WHERE key = ?').get(key);
+        if (seen && seen.source === source) return;
+        const row = seen
+          ? db.prepare('SELECT * FROM products WHERE id = ?').get(seen.product_id)
+          : db.prepare('SELECT * FROM products WHERE dedupe_key = ?').get(dedupeKey(p));
+        const current = row && full(row);
+        const apply = (id) => {
+          const productId = write(data, id);
+          for (const o of current?.offers ?? []) {
+            if (!data.offers.some((n) => plainText(n.store) === plainText(o.store))) {
+              db.prepare('DELETE FROM offers WHERE id = ?').run(o.id);
+            }
+          }
+          for (const o of data.offers) writeOffer({ ...o, productId });
+          return getProduct(productId);
+        };
+        let snapshot = seen?.snapshot ?? '', productId = seen?.product_id ?? current?.id;
+        if (!seen && !current) {
+          const created = apply();
+          productId = created.id;
+          snapshot = fingerprint(created);
+          result.added++;
+        } else if (seen && current && fingerprint(current) === snapshot) {
+          const next = apply(current.id);
+          snapshot = fingerprint(next);
+          if (next.name !== current.name) result.renamed.push([next.id, current.name, next.name]);
+          result.updated++;
+        } else if (!seen) {
+          // Já existia: adota sem alterar. Só recebe atualizações se for idêntico à base.
+          const same = fingerprint(current) === fingerprint({ ...p,
+            offers: data.offers.map((o) => ({ ...o, url: o.url ?? '' })) });
+          snapshot = same ? fingerprint(current) : '';
+        }
+        db.prepare('INSERT OR REPLACE INTO base_items (key, product_id, source, snapshot) VALUES (?,?,?,?)')
+          .run(key, productId, source, snapshot);
+        result.changed = true;
+      });
+    } catch (error) {
+      if (!error.expose) throw error;
+      result.errors.push(`${item?.name ?? item?.nome ?? 'item'}: ${error.message}`);
+    }
+  }
+  return result;
+}
+
 // Cada item entra inteiro ou não entra. Duplicatas são puladas, nunca sobrescritas.
 function importProducts(list) {
   if (!Array.isArray(list) || list.length > 1000) v.fail('Envie "products" como lista de até 1000 itens.');
@@ -143,15 +245,15 @@ function importProducts(list) {
   list.forEach((item, index) => {
     try {
       transaction(() => {
-        const productId = write(item);
-        const offers = item.offers ?? [];
-        if (!Array.isArray(offers)) v.fail('offers: deve ser lista.');
+        const data = normalize(item);
+        const productId = write(data);
+        const offers = data.offers ?? [];
         for (const offer of offers) writeOffer({ ...offer, productId });
       });
       report.imported++;
     } catch (error) {
       if (!error.expose) throw error;
-      const entry = { item: index + 1, name: String(item?.name ?? ''), message: error.message };
+      const entry = { item: index + 1, name: String(item?.name ?? item?.nome ?? ''), message: error.message };
       (error.status === 409 ? report.duplicates : report.errors).push(entry);
     }
   });
@@ -160,4 +262,4 @@ function importProducts(list) {
 }
 
 module.exports = { listProducts, getProduct, createProduct, updateProduct, deleteProduct,
-  importProducts, saveStore, createOffer, offersOf, deleteOffer, priceHistory };
+  importProducts, syncBase, saveStore, createOffer, offersOf, deleteOffer, priceHistory };

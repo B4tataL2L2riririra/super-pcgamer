@@ -27,5 +27,7 @@ CREATE TABLE IF NOT EXISTS compatibility_rules (
   id TEXT PRIMARY KEY, description TEXT NOT NULL, definition TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS update_logs (
   id INTEGER PRIMARY KEY, action TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS base_items (
+  key TEXT PRIMARY KEY, product_id INTEGER NOT NULL, source TEXT NOT NULL, snapshot TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
 PRAGMA user_version = 1;
