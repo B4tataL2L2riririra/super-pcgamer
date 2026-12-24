@@ -15,6 +15,6 @@ function showPage(init) {
   for (const link of document.querySelectorAll('nav a')) {
     link.toggleAttribute('aria-current', link.hash === '#' + route);
   }
-  document.title = `${title} - PC & Sim Racing Builder`;
+  document.title = `${title} - Simulador do Rafael`;
   init[route]?.();
 }

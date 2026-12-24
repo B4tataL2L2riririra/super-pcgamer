@@ -1,4 +1,4 @@
-# PC & Sim Racing Builder
+# Simulador do Rafael
 
 Monta PCs gamer e simuladores de corrida: catálogo, compatibilidade, orçamento,
 recomendação, comparador, lista de compras e upgrades. Site estático: roda todo no
@@ -23,14 +23,6 @@ navegador, sem instalação, sem servidor, sem login e sem APIs externas.
 
 - Pelo link do GitHub Pages; ou
 - baixe o projeto, extraia e abra `index.html` no navegador. Nada precisa ser instalado.
-
-## Publicar no GitHub Pages
-
-1. Crie um repositório no GitHub.
-2. Envie o **conteúdo** desta pasta (o `index.html` deve ficar na raiz do repositório),
-   por "Add file → Upload files" ou com Git.
-3. Em **Settings → Pages**, escolha "Deploy from a branch", branch `main`, pasta `/ (root)`.
-4. Aguarde a publicação e abra `https://SEU_USUARIO.github.io/NOME_DO_REPOSITORIO/`.
 
 ## Onde ficam os dados
 
